@@ -1,0 +1,10 @@
+target/
+node_modules/
+frontend/dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+.neon
+*.pem
+*.key

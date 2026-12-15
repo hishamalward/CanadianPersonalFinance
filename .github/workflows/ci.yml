@@ -1,0 +1,125 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+        env:
+          ROOM_PREVIEW_DIR: ${{ runner.temp }}/room-preview
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: room-preview
+          path: ${{ runner.temp }}/room-preview
+          retention-days: 3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - name: Check signed-in spending, navigation and phone layout
+        env:
+          PORT: "8080"
+          ALLOWED_EMAILS: ui@example.com
+        run: |
+          cargo build --locked -p stash-server
+          target/debug/stash-server >"$RUNNER_TEMP/ui-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
+          npm install --prefix "$RUNNER_TEMP/finance-browser" --no-audit --no-fund playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/finance-browser/node_modules" node scripts/check-finance-ui.cjs
+      - name: Verify restore against the disposable CI database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          db() { docker exec -i "$PG_CONTAINER" "$@"; }
+          db createdb -U postgres restore_check
+          db pg_dump -U postgres -Fc postgres | db pg_restore -U postgres -d restore_check --exit-on-error
+          check="SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM transactions),(SELECT count(*) FROM room_plan_revisions),(SELECT count(*) FROM saving_schedules),(SELECT count(*) FROM budget_months),(SELECT count(*) FROM spend_txns)"
+          original=$(db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc "$check")
+          restored=$(db psql -U postgres -d restore_check -v ON_ERROR_STOP=1 -Atc "$check")
+          test "$original" = "$restored"
+          db dropdb -U postgres restore_check
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && always()
+        with:
+          name: finance-ui
+          path: ${{ runner.temp }}/finance-ui
+          retention-days: 3
+
+  deployment:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the deployment image
+        run: docker build -t stash:test .
+      - name: Check the image layers and compiled application for credentials
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o scanner.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scanner.tar.gz' | sha256sum -c -
+          tar xzf scanner.tar.gz gitleaks
+          mkdir scan
+          docker save stash:test -o scan/image.tar
+          docker history --no-trunc stash:test > scan/history.txt
+          id=$(docker create stash:test)
+          docker cp "$id:/app" scan/app
+          docker rm "$id"
+          strings -n 8 scan/app/stash-server > scan/server.txt
+          ./gitleaks dir --redact --no-banner --max-archive-depth 4 scan
+      - name: Deploy to disposable Postgres and test a restart with the original budget migration fingerprint
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          base=http://127.0.0.1:8080
+          docker run -d --name stash --network host -e PORT=8080 -e APP_URL="$base" \
+            -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres stash:test
+          trap 'docker logs stash; docker rm -f stash' EXIT
+          check() {
+            curl -fsS --retry 15 --retry-delay 1 --retry-connrefused "$base/health" | grep -qx ok
+            curl -fsS "$base/" | grep -q '<title>Maple Stash</title>'
+            curl -fsS -X POST -c "$RUNNER_TEMP/cookies" "$base/auth/demo"
+            curl -fsS -b "$RUNNER_TEMP/cookies" "$base/api/me" | jq -e .is_demo
+            curl -fsS -b "$RUNNER_TEMP/cookies" "$base/api/holdings" >/dev/null
+            test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/me")" = 401
+            test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -b "$RUNNER_TEMP/cookies" -H 'Content-Type: application/json' -d '{}' "$base/api/me")" = 403
+          }
+          check
+          docker restart stash
+          check
+          original=$(awk -F'"' '/const ORIGINAL:/{print $2}' crates/server/src/main.rs)
+          [[ "$original" =~ ^[a-f0-9]{96}$ ]]
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -c "UPDATE _sqlx_migrations SET checksum=decode('$original','hex') WHERE version=22" | grep -q 'UPDATE 1'
+          docker restart stash
+          check

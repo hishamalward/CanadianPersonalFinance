@@ -1,0 +1,145 @@
+:root{color-scheme:light}
+body{margin:0;min-height:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:15px;line-height:1.45;--accent:#16684f;--ink:#1c2e29;--line:#d5dfd8;--muted:#57645d;--soft:#eff5ee;--bg:#f4f7f4;--surface:#fff;--green:#12463a;--red:#a74629;color:var(--ink);background:var(--bg)}
+.six:not(.welcome){width:100%;max-width:none;margin:0;padding:0}
+.six .app{display:block;border:none;box-shadow:none;margin:0}
+.six .app .stage4{width:100%;padding:0 3.7% 30px;min-width:0;align-content:start}
+
+/* Navigation */
+.shellbar,.links,.profile,.word,.shellbar .links button{display:flex;align-items:center;gap:12px}
+.shellbar{justify-content:space-between;padding:16px 3.7%;border-bottom:1px solid var(--line)}
+.word{font:bold 24px Georgia;letter-spacing:-1.3px;gap:5px;white-space:nowrap}
+.profile{font-size:12px;color:var(--muted);white-space:nowrap}
+.six .shellbar button,.six .shellbar button:hover{box-shadow:none;padding:9px 8px;border:0;background:transparent;color:inherit;font-size:14px;white-space:nowrap}
+.six .shellbar .profile button{font-size:12px;padding:5px 8px;border:1px solid currentColor}
+.six .shellbar button[aria-pressed=true]{color:var(--accent);border-radius:0;box-shadow:0 2px var(--accent)}
+
+/* Workspace and dashboard */
+.six .title6{margin:24px 0 4px}
+.six .title6 h1{font-size:30px}
+.six .app :is(.homeAmount,.homeRooms b,.homeRooms strong,.homeFoot b,h1,h2,h3,.homeActions button){color:var(--ink)}
+.six .app :is(.homeDash,p,.muted,.homeActions button span span){color:var(--muted)}
+.six .app :is(.homePay,.portTotal,.lifetime){background:#10483c;color:white}
+.six .app :is(.homePay,.portTotal,.lifetime) :is(h2,h3,p,strong,small,.muted){color:white}
+.six .app :is(.pills,.sub,.switch7) button:is([aria-pressed=true],.on),.six .app .primary{color:white;background:var(--accent);border-color:var(--accent)}
+.six .app :is(.outline,.link,.homeTiles .between button,.homePay button){color:var(--accent);border-color:var(--line);background:white}
+.six .app .homeTiles .between button{background:var(--soft)}
+.six .app .homeBars{background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 33.33%)}
+.six .app :is(.sub,.pills){background:transparent}
+.six .app .homePay{padding-block:15px}
+.six .app .homePay strong{font-size:25px}
+.six .app .homeDash{gap:14px}
+.six .app .homeDash article{padding:18px}
+.six .homeTiles .homeAmount{font-size:clamp(28px,3vw,43px)}
+.six .app .homeLine svg{max-width:100%}
+.six .app .homeActions button{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.six .app .homeRooms{gap:9px}
+.six .app :is(.miniRoom,.miniRoom span){width:100%;max-width:116px;margin:8px auto}
+.six .app .miniRoom span{width:80%;margin:0}
+.six .app button:hover{box-shadow:0 0 0 1px var(--accent)}
+.statement{--line:#c4c8b9;--bg:#fffef9;--ink:#24251e;--muted:#67695e;--edge:#858b7c;--soft:#f2f3eb;--surface:#fffef9}
+.statement .shellbar{border-color:var(--edge)}
+.statement .word{font:400 30px Georgia;letter-spacing:-1.8px}
+.statement .six .app :is(h1,h2,h3,.homeAmount,.homePay strong,.mini strong,.lifetime strong){font-family:Georgia,serif;font-weight:400;letter-spacing:-.04em}
+.statement .six .app h3{font-size:24px}
+.statement .six .app .title6{border-bottom:2px solid var(--ink);padding-bottom:12px}
+.statement .six .app :is(article,.card,.lifetime,.portTotal,.accountRow,.month6){border:1px solid var(--edge);border-radius:0;box-shadow:none}
+.statement .six .app :is(article,.card):not(.dark,.portTotal,.homePay,.lifetime){background:var(--bg)}
+.statement .six .app :is(th,.chartNote){background:var(--soft);color:var(--ink);border-color:var(--edge)}
+.statement .six .app :is(.homeTiles,.homeBottom){gap:1px;background:var(--edge);border:1px solid var(--edge)}
+.statement .six .app :is(.homeTiles,.homeBottom)>article{border:0}
+.statement .six .app .homeTiles .between{border-bottom:1px solid var(--line);padding-bottom:9px}
+.statement .six .app .homeTiles h3{font:600 17px -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-.03em;margin:0}
+.statement .six .app .homeBottom article>.between{margin:-18px -18px 15px;padding:10px 18px;background:var(--soft);border-bottom:1px solid var(--edge)}
+.statement .six .app .homeDash .homePay{background:var(--soft);color:var(--ink)}
+.statement .six .app .homePay :is(strong,b,span){color:var(--ink)}
+.statement .six .app .chartNote{padding:12px 18px;margin:-14px 0 0;border:1px solid var(--edge);border-top:0}
+.statement .app button,.statement .app :is(input,select){border-radius:4px}
+.statement .app .sub button[aria-selected=true]{border-radius:0;box-shadow:0 2px var(--accent);color:var(--accent);background:none}
+
+/* Compact and phone layouts */
+@media(max-width:1050px){
+.links{gap:4px}
+.shellbar{gap:6px}
+.profile button{display:none}
+.six .shellbar button{font-size:13px;padding-inline:5px}
+}
+@media(max-width:850px){
+.shellbar{padding:14px 4% 7px;flex-wrap:wrap;gap:8px}
+.shellbar .links{width:100%;order:3;justify-content:space-between;gap:0}
+.six .shellbar .links button{font-size:clamp(11px,3.05vw,14px);padding:8px 3px;min-height:36px}
+.statement .word{font-size:22px}
+.profile{margin:0;font-size:11px}
+.front .title6 button{font-size:11px;padding:6px}
+.six .title6{margin-top:16px}
+.six .title6 h1{font-size:25px}
+.six .title6 p{font-size:12px}
+.six .app .homeBottom{grid-template-columns:minmax(0,1fr)}
+.six .app .homeTiles{grid-template-columns:100%}
+.six .app .homeTiles>article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10px;padding:14px;font-size:12px}
+.six .app .homeTiles .between{grid-column:1/-1}
+.six .app .homeTiles .homeAmount{grid-column:1;font-size:26px}
+.six .app .homeTiles :is(.homeLine,.homeBars){grid-area:2/2/4/3;margin:10px 0 23px;height:51px;font-size:10px}
+.six .app .homeTiles .homeLine .between{font-size:9px;gap:0;flex-wrap:nowrap;border:0;padding:0}
+.homeLine .between>*:nth-child(2){display:none}
+.six .app .homeTiles .homeFoot{grid-column:1/-1;margin-top:10px;padding-top:8px;min-height:0}
+.six .app .homeDash .homePay{grid-template-columns:100%;gap:10px}
+.six .app .payLabels{flex-wrap:wrap}
+.six .app .homeRooms{grid-template-columns:repeat(2,1fr)}
+.six .app .homeTiles .between button{height:29px;width:29px;padding:2px}
+}
+html,body,#root{height:auto}
+.statement{--c1:#8071a3;--c2:#bf5e34;--c3:#16684f}
+body .six .app :is(article.portTotal,article.lifetime,article.flowhead,article.dark){background:#10483c;color:white}
+body.statement .six .app article.flowhead{background:var(--soft);color:var(--ink)}
+body.statement .six .app article.flowhead :is(span,b){color:var(--ink)}
+body.statement .six .app article.flowhead .good b{color:var(--accent)}
+body.statement .six .app article.flowhead .bad b{color:#99351a}
+body.statement .six .app article.flowhead>div{border-color:var(--line)}
+.six .app .periods button[aria-pressed=true]{background:var(--accent);color:white}
+.six .app .switch7 button.add8,.six .app .homeActions button>span:last-child,.six .app .alertCount{background:var(--soft);color:var(--accent)}
+body .six .app .homeTiles .between button:hover{background:var(--accent);color:white}
+.six .app article.portTotal :is(h3,.muted,.rule span,.stamp){color:#edfff8}
+.six .app .homeBottom .between a,.six .app .homeBottom .between button{color:var(--accent)}
+.six .app .portTotal .rule{border-color:#ffffff45}
+.six .app .homeActions button>span:last-child{background:none}
+.statement .six .app .homeBars i{border-radius:0}
+.six .app .sub button{font-size:14px}
+@media(max-width:760px){.six .app .sub button{font-size:12px}
+.six .app .title6{gap:8px}
+.six .app .title6 .sub{margin-bottom:6px}
+.six .app .homeTiles article .homeAmount{margin-top:9px}}
+
+
+/* Investment filters */
+.six .app .investmentFilters{display:grid;grid-template-columns:minmax(0,220px) minmax(128px,158px);gap:12px;margin:4px 0 6px}
+.six .app .investmentFilters label{display:grid;gap:4px;color:var(--muted);font-size:13px;font-weight:500}
+.six .app .investmentFilters select{appearance:auto;min-width:0;width:100%;height:42px;background:white;border:1px solid #abbab9;color:var(--ink);padding:0 10px;font-family:inherit;font-weight:600;border-radius:6px;font-size:15px}
+.statement .six .app .investmentFilters select{border-radius:0;background:var(--surface)}
+
+/* Shared brand and controls */
+.shellbar .links{margin:0;height:auto}
+.profile span{max-width:16vw;overflow:hidden;text-overflow:ellipsis}
+.shellbar button{font-family:inherit;cursor:pointer}
+.six .app .investmentFilters label{min-width:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.statement .welcome :is(h1,h2){font-family:Georgia,serif;font-weight:400}
+.statement .welcome .btn{border-radius:4px}
+.statement .welcome .sample .homePay{background:var(--soft);color:var(--ink)}
+@media(max-width:850px){
+.profile span{max-width:38vw}
+.six .app .investmentFilters select{font-size:16px}
+}
+
+/* Align navigation and content on wide screens while keeping full-width rules. */
+@media (min-width: 1100px) {
+  .statement .shellbar,
+  .statement .six .app .stage4 {
+    padding-inline: max(3.7%, (100% - 1440px) / 2);
+  }
+  .statement .shellbar { padding-block: 11px; }
+  .statement .six .app .title6 { margin-block: 16px 0; padding-bottom: 8px; }
+  .statement .six .app .homeTiles article { padding-block: 14px; }
+  .statement .six .app .homeTiles .between { padding-bottom: 6px; }
+  .statement .six .app .homeDash .homePay { padding-block: 12px; }
+  .statement .six .app .homeActions button { padding-block: 10px; }
+}

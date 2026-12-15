@@ -1,0 +1,18 @@
+# What must never be uploaded to Cloud Build.
+.git
+.gitignore
+.env
+.env.*
+.neon
+target/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+doc/
+**/.env*
+**/.neon/
+**/.DS_Store
+**/*.pem
+**/*.key
+.github/
+scripts/
