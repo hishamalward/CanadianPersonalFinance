@@ -1,0 +1,30 @@
+[package]
+name = "stash-server"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+stash-core = { path = "../core" }
+axum = "0.8"
+axum-extra = { version = "0.10", features = ["cookie"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+tower-http = { version = "0.6", features = ["fs"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "migrate", "macros", "rust_decimal", "chrono"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rust_decimal = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+aes-gcm = "0.10"
+zip = { version = "9", default-features = false }
+calamine = { version = "0.38", features = ["dates"] }
+rand = "0.8"
+sha2 = "0.10"
+hex = "0.4"
+time = "0.3"
+dotenvy = "0.15"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = ["time"] }

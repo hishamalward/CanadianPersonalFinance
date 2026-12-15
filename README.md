@@ -7,3 +7,13 @@ A personal finance dashboard for Canadians. Follow investments and spending alon
 - Track net worth, portfolio performance, dividends and exposure through funds.
 
 The React and TypeScript interface uses a Rust API backed by PostgreSQL. The calculation engine lives in `crates/core`, separate from storage and the web server.
+
+## Screenshots
+
+These examples use the read-only demo account with fictional data.
+
+![Maple Stash dashboard showing contributions, expenses, investments and next payday](doc/shots/dashboard.png)
+
+| Contributions | Investments | Expenses |
+| --- | --- | --- |
+| ![Contribution room by account](doc/shots/Room390.png) | ![Portfolio growth and deposits](doc/shots/Invest390.png) | ![Monthly cash flow by group](doc/shots/Spend390.png) |
