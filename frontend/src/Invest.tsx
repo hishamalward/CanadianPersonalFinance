@@ -92,10 +92,12 @@ function AccountsView({ readOnly }: { readOnly: boolean }) {
 function InsightsView() {
   const [account, setAccount] = useState('')
   const [period, setPeriod] = useState('1Y')
-  const [start,setStart]=useState(today().slice(0,4)+'-01-01')
-  const [end,setEnd]=useState(today())
+  // Match the date limit enforced by the insights API, even outside Toronto.
+  const marketDate = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' })
+  const [start,setStart]=useState(marketDate.slice(0,4)+'-01-01')
+  const [end,setEnd]=useState(marketDate)
   const custom=period==='Custom'
-  const invalid=custom && (!start || !end || start>end || end>today() || start<'1900-01-01')
+  const invalid=custom && (!start || !end || start>end || end>marketDate || start<'1900-01-01')
   const [accounts,setAccounts] = useState<Account[]>([])
   useEffect(()=>{ api<Account[]>('/api/accounts').then(setAccounts).catch(()=>setAccounts([])) },[])
   const params = new URLSearchParams(custom?{period,start,end}:{period})
@@ -117,8 +119,8 @@ function InsightsView() {
       </label>
     </div>
     {custom && <div className="rangeFields">
-      <label>From<input type="date" min="1900-01-01" max={today()} value={start} onChange={e=>setStart(e.target.value)}/></label>
-      <label>Through<input type="date" min={start} max={today()} value={end} onChange={e=>setEnd(e.target.value)}/></label>
+      <label>From<input type="date" min="1900-01-01" max={marketDate} value={start} onChange={e=>setStart(e.target.value)}/></label>
+      <label>Through<input type="date" min={start} max={marketDate} value={end} onChange={e=>setEnd(e.target.value)}/></label>
       <small>Includes both dates. The previous close is the starting value.</small></div>}
     {invalid?<p role="alert">Choose dates in order, ending no later than today.</p>:<PerformanceData key={query} query={query} period={period} />}
   </>
