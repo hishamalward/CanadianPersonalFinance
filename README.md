@@ -5,27 +5,27 @@
 [![Canada: TFSA, FHSA and RRSP](https://img.shields.io/badge/Canada-TFSA_%C2%B7_FHSA_%C2%B7_RRSP-b42336)](#plan-your-next-paycheque)
 [![Live demo: read-only](https://img.shields.io/badge/live_demo-read--only-166580)](https://maple-stash-81460710118.us-east5.run.app/)
 
-CanadianPersonalFinance brings your paycheques, bank statements and brokerage activity into one dashboard. See where your money goes each month, plan how much to put into each registered account and find out how much of your portfolio growth came from deposits versus investment returns.
+Personal finance software for Canadians. Sync Questrade to track your holdings, returns and dividends, plan TFSA, FHSA and RRSP contributions, and budget by spending category
 
 **[Open the live demo](https://maple-stash-81460710118.us-east5.run.app/)** and select **Try the demo**. The hosted app is called Maple Stash. Explore a read-only account with fictional data, no sign-up required.
 
 ![Dashboard with contribution progress, monthly spending, portfolio value and next payday](doc/shots/dashboard.png)
 
+## Track your investments
+
+Sync your Questrade accounts to track holdings, gains, dividends and returns. See how much of your portfolio growth came from deposits and how much came from investment gains. Look inside your ETFs to see which companies you own across funds.
+
 ## Plan your next paycheque
 
 Split planned deposits across your TFSA, FHSA and RRSP. Compare the plan with what you actually contributed, see your remaining room and explore estimated tax refunds.
 
-## Understand your portfolio
-
-Compare your portfolio with what the same deposits would have earned in a benchmark fund. Review dividends, gains and time-weighted returns, then look inside your ETFs to see which companies you own across funds.
-
-## Follow your cash flow
+## Manage your budget
 
 Import bank statements, spot recurring bills and compare spending with your monthly budget. Check how your savings and investments contribute to your net worth.
 
-| Contributions | Investments | Expenses |
+| Investments | Contributions | Expenses |
 | --- | --- | --- |
-| ![Contribution room by account](doc/shots/Room390.png) | ![Portfolio growth and deposits](doc/shots/Invest390.png) | ![Spending by category](doc/shots/Spend390.png) |
+| ![Portfolio growth and deposits](doc/shots/Invest390.png) | ![Contribution room by account](doc/shots/Room390.png) | ![Spending by category](doc/shots/Spend390.png) |
 
 ## Explore the code
 
