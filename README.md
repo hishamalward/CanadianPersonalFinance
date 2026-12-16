@@ -1,21 +1,40 @@
-# Maple Stash
+# CanadianPersonalFinance
 
-A personal finance dashboard for Canadians. Follow investments and spending alongside your TFSA, FHSA and RRSP contribution plans.
+[![CI](https://github.com/hishamalward/CanadianPersonalFinance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hishamalward/CanadianPersonalFinance/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-245640)](LICENSE)
+[![Canada: TFSA, FHSA and RRSP](https://img.shields.io/badge/Canada-TFSA_%C2%B7_FHSA_%C2%B7_RRSP-b42336)](#plan-your-next-paycheque)
+[![Live demo: read-only](https://img.shields.io/badge/live_demo-read--only-166580)](https://maple-stash-81460710118.us-east5.run.app/)
 
-**[Open Maple Stash](https://maple-stash-81460710118.us-east5.run.app/)** and select **Try the demo** to explore a read-only account with fictional data. No sign-up required.
+CanadianPersonalFinance brings your paycheques, bank statements and brokerage activity into one dashboard. See where your money goes each month, plan how much to put into each registered account and find out how much of your portfolio growth came from deposits versus investment returns.
 
-- Compare scheduled deposits with actual contributions and explore estimated refunds.
-- Import brokerage activity and bank statements, then review positions, cash flow and budgets.
-- Track net worth, portfolio performance, dividends and exposure through funds.
+**[Open the live demo](https://maple-stash-81460710118.us-east5.run.app/)** and select **Try the demo**. The hosted app is called Maple Stash. Explore a read-only account with fictional data, no sign-up required.
 
-The React and TypeScript interface uses a Rust API backed by PostgreSQL. The calculation engine lives in `crates/core`, separate from storage and the web server.
+![Dashboard with contribution progress, monthly spending, portfolio value and next payday](doc/shots/dashboard.png)
 
-## Screenshots
+## Plan your next paycheque
 
-These screenshots show the demo account.
+Split planned deposits across your TFSA, FHSA and RRSP. Compare the plan with what you actually contributed, see your remaining room and explore estimated tax refunds.
 
-![Maple Stash dashboard showing contributions, expenses, investments and next payday](doc/shots/dashboard.png)
+## Understand your portfolio
+
+Compare your portfolio with what the same deposits would have earned in a benchmark fund. Review dividends, gains and time-weighted returns, then look inside your ETFs to see which companies you own across funds.
+
+## Follow your cash flow
+
+Import bank statements, spot recurring bills and compare spending with your monthly budget. Check how your savings and investments contribute to your net worth.
 
 | Contributions | Investments | Expenses |
 | --- | --- | --- |
-| ![Contribution room by account](doc/shots/Room390.png) | ![Portfolio growth and deposits](doc/shots/Invest390.png) | ![Monthly cash flow by group](doc/shots/Spend390.png) |
+| ![Contribution room by account](doc/shots/Room390.png) | ![Portfolio growth and deposits](doc/shots/Invest390.png) | ![Spending by category](doc/shots/Spend390.png) |
+
+## Explore the code
+
+- [Calculation engine](crates/core) — Rust code for financial calculations.
+- [API](crates/server) — Rust server backed by PostgreSQL.
+- [Dashboard](frontend/src) — React and TypeScript.
+
+## Get involved
+
+Found a calculation that looks off? [Report a bug](https://github.com/hishamalward/CanadianPersonalFinance/issues/new?template=bug_report.yml) with the year, invented numbers and the result you expected. Keep personal statements, screenshots of real accounts and credentials out of issues and pull requests.
+
+[Contributing](CONTRIBUTING.md) · [Report a security issue privately](SECURITY.md) · [MIT license](LICENSE)
