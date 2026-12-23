@@ -2,7 +2,8 @@
 ALTER TABLE balances
     ADD COLUMN asset_type TEXT CHECK (asset_type IS NULL OR kind = 'ASSET' AND asset_type IN ('Cash','Property','Other')),
     ADD COLUMN terms JSONB CHECK (terms IS NULL OR kind = 'DEBT' AND jsonb_typeof(terms) = 'object'),
-    ADD COLUMN opened DATE;
+    ADD COLUMN opened DATE,
+    ADD COLUMN revision BIGINT NOT NULL DEFAULT 0;
 
 CREATE TABLE debt_activity (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -17,6 +18,9 @@ CREATE TABLE debt_activity (
     closing BIGINT NOT NULL CHECK (closing >= 0),
     previous_date DATE NOT NULL,
     previous_due DATE,
+    previous_cash_date DATE,
+    debt_revision BIGINT,
+    cash_revision BIGINT,
     CHECK (paid >= interest + fees AND paid + draw > 0)
 );
 CREATE INDEX debt_activity_account ON debt_activity(user_id, balance_id, id);

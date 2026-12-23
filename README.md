@@ -27,6 +27,12 @@ Import bank statements, spot recurring bills and compare spending with your mont
 | --- | --- | --- |
 | ![Portfolio growth and deposits](doc/shots/Invest390.png) | ![Contribution room by account](doc/shots/Room390.png) | ![Spending by category](doc/shots/Spend390.png) |
 
+## Track loans and net worth
+
+In **Debts**, enter a loan, line of credit or mortgage. Use the statement balance, annual rate and payment dates to estimate payoff. A blank rate means unknown. Use zero for an interest-free loan.
+
+Add cash and property in **Net worth**. Investments are included automatically. Enter the full property value so the mortgage is subtracted once. When recording a statement, use cash before the payment. Principal reduces both cash and debt. Interest and fees reduce net worth. Drawing on a line of credit increases both cash and debt. These records do not initiate payments or create spending entries.
+
 ## Explore the code
 
 - [Calculation engine](crates/core) — Rust code for financial calculations.

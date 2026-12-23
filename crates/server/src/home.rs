@@ -47,7 +47,7 @@ pub async fn put_balance(State(st): State<AppState>, user: AuthUser, Json(b): Js
     }
     let mut tx = st.db.begin().await?;
     sqlx::query("SELECT id FROM users WHERE id=$1 FOR UPDATE").bind(user.id).fetch_one(&mut *tx).await?;
-    let saved = sqlx::query("INSERT INTO balances (user_id, name, kind, amount_cents, updated_on) VALUES ($1, $2, $3, $4, (now() AT TIME ZONE 'America/Toronto')::date) ON CONFLICT (user_id, name) DO UPDATE SET kind = $3, amount_cents = $4, updated_on = (now() AT TIME ZONE 'America/Toronto')::date WHERE balances.terms IS NULL AND balances.asset_type IS NULL")
+    let saved = sqlx::query("INSERT INTO balances (user_id, name, kind, amount_cents, updated_on) VALUES ($1, $2, $3, $4, (now() AT TIME ZONE 'America/Toronto')::date) ON CONFLICT (user_id, name) DO UPDATE SET revision=balances.revision+1, kind = $3, amount_cents = $4, updated_on = (now() AT TIME ZONE 'America/Toronto')::date WHERE balances.terms IS NULL AND balances.asset_type IS NULL")
         .bind(user.id)
         .bind(name)
         .bind(&b.kind)

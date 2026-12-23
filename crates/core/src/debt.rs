@@ -166,4 +166,24 @@ mod tests {
         loan.rate = Some(0.0);
         assert_eq!(loan.forecast(10000, start, 5000, None).rows.len(), 2);
     }
+
+    #[test]
+    fn line_draws_and_mortgage_renewal() {
+        let start: NaiveDate = "2026-01-01".parse().unwrap();
+        let mut terms = Terms { category: "Line of credit".into(), initial: Some(100000),
+            rate: Some(6.0), variable: true, basis: 365, payment: 40000,
+            due: Some(start + Days::new(14)), term: None, frequency: 26 };
+        let draw = Statement { paid: 0, interest: 0, fees: 0, draw: 20000, closing: None };
+        assert_eq!(draw.reconcile(&terms,80000,0),Ok((100000,20000)));
+        assert!(draw.reconcile(&terms,80001,0).is_err());
+        terms.category = "Mortgage".into();
+        terms.basis = 2;
+        terms.term = terms.due;
+        assert!(draw.reconcile(&terms,80000,0).is_err());
+        let plan = terms.forecast(100000,start,40000,Some(0.0));
+        assert_eq!(plan.rows[0].interest,228);
+        assert_eq!(plan.rows[1].interest,0);
+        assert_eq!(plan.rows[1].date,start + Days::new(28));
+        assert_eq!(plan.rows.last().unwrap().closing,0);
+    }
 }

@@ -20,6 +20,7 @@ export default function DebtForms({book,totals,editor,close,done}:Props){
   const [paid,pay]=useState(dollars(t?.payment??0))
   const [interest,charge]=useState('')
   const [manual,setManual]=useState(false)
+  const [paymentEdited,setPaymentEdited]=useState(false)
   const [fees,fee]=useState('0')
   const [draw,borrow]=useState('0')
   const [end,statement]=useState('')
@@ -48,11 +49,11 @@ export default function DebtForms({book,totals,editor,close,done}:Props){
     api<{interest:number|null}>('/api/debts/'+a.id+'/forecast?posted='+date).then(r=>{
       if(active){
         charge(dollars(r.interest))
-        if(t && r.interest!=null) pay(dollars(Math.min(t.payment,a.amount_cents+r.interest)))
+        if(!paymentEdited && t && r.interest!=null) pay(dollars(Math.min(t.payment,a.amount_cents+r.interest)))
       }
     }).catch(()=>{if(active)setError('Estimate unavailable. Enter the lender’s actual interest.')})
     return ()=>{active=false}
-  },[a,post,date,manual])
+  },[a,post,date,manual,paymentEdited])
   async function run(request:()=>Promise<number>){
     if(busy)return
     setBusy(true)
@@ -82,7 +83,7 @@ export default function DebtForms({book,totals,editor,close,done}:Props){
         {post && a?<><p className="full">Opening balance {exact(a.amount_cents)} on {a.updated_on}. Verify estimated interest against the statement. Use the cash balance before this transaction.</p>
           <label>Posting date<input required type="date" min={a.updated_on} max={book.today} value={date} onChange={e=>setDate(e.target.value)}/></label>
           <label>Cash account<select required value={cashId} onChange={e=>from(+e.target.value)}>{totals.cash.map(c=><option key={c.id} value={c.id}>{c.name} · {exact(c.amount_cents)}</option>)}</select></label>
-          <label>Payment from cash ($)<input {...currency} required value={paid} onChange={e=>{pay(e.target.value);setManual(true)}}/></label>
+          <label>Payment from cash ($)<input {...currency} required value={paid} onChange={e=>{pay(e.target.value);setPaymentEdited(true)}}/></label>
           <label>Interest paid ($)<input {...currency} required value={interest} onChange={e=>{charge(e.target.value);setManual(true)}}/></label>
           <label>Fees paid ($)<input {...currency} required value={fees} onChange={e=>fee(e.target.value)}/></label>
           {category==='Line of credit' && <><label>Draw into cash ($)<input {...currency} required value={draw} onChange={e=>borrow(e.target.value)}/></label>

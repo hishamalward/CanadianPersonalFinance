@@ -19,7 +19,7 @@ export type Balance = {
   asset_type:'Cash'|'Property'|'Other'|null
   updated_on:string
   opened:string|null
-  version:string
+  version:number
   terms:Terms|null
 }
 export type Loan = Balance & { terms:Terms }

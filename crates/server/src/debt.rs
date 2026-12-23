@@ -17,10 +17,10 @@ struct Account {
     updated_on: NaiveDate,
     opened: Option<NaiveDate>,
     terms: Option<DbJson<Terms>>,
-    version: String,
+    version: i64,
 }
 
-const ACCOUNTS: &str = "SELECT id,name,kind,asset_type,amount_cents,updated_on,opened,terms,xmin::text AS version
+const ACCOUNTS: &str = "SELECT id,name,kind,asset_type,amount_cents,updated_on,opened,terms,revision AS version
     FROM balances WHERE user_id=$1";
 
 pub async fn book(State(st): State<AppState>, user: AuthUser) -> Api<Json<Value>> {
@@ -64,7 +64,7 @@ pub async fn forecast(State(st): State<AppState>, user: AuthUser, Path(id): Path
 #[derive(Deserialize)]
 pub struct Edit {
     id: Option<i64>,
-    version: Option<String>,
+    version: Option<i64>,
     name: String,
     amount_cents: i64,
     updated_on: NaiveDate,
@@ -81,10 +81,10 @@ fn stale() -> ApiError {
     ApiError(StatusCode::CONFLICT, "Balances changed. Reload before saving.".into())
 }
 
-async fn current(db: &mut sqlx::PgConnection, uid: i64, id: i64, version: Option<&str>) -> Api<Account> {
+async fn current(db: &mut sqlx::PgConnection, uid: i64, id: i64, version: Option<i64>) -> Api<Account> {
     let a: Account = sqlx::query_as(&format!("{ACCOUNTS} AND id=$2"))
         .bind(uid).bind(id).fetch_optional(db).await?.ok_or_else(ApiError::not_found)?;
-    if Some(a.version.as_str()) != version { return Err(stale()); }
+    if Some(a.version) != version { return Err(stale()); }
     Ok(a)
 }
 
@@ -109,14 +109,14 @@ pub async fn save(State(st): State<AppState>, user: AuthUser, Json(e): Json<Edit
         .bind(user.id).bind(name).bind(e.id).fetch_one(&mut *tx).await?;
     if duplicate { return Err(ApiError::invalid("That balance name is already in use.")); }
     let id: i64 = if let Some(id) = e.id {
-        let old = current(&mut tx,user.id,id,e.version.as_deref()).await?;
+        let old = current(&mut tx,user.id,id,e.version).await?;
         if old.kind != kind { return Err(ApiError::invalid("Cannot switch between assets and debts.")); }
         let history: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM debt_activity WHERE user_id=$1 AND balance_id=$2)")
             .bind(user.id).bind(id).fetch_one(&mut *tx).await?;
         if history && (old.amount_cents != e.amount_cents || old.updated_on != e.updated_on) {
             return Err(ApiError::invalid("Record activity to update this balance."));
         }
-        sqlx::query_scalar("UPDATE balances SET name=$3,amount_cents=$4,updated_on=$5,terms=$6,asset_type=$7,
+        sqlx::query_scalar("UPDATE balances SET revision=revision+1,name=$3,amount_cents=$4,updated_on=$5,terms=$6,asset_type=$7,
             opened=CASE WHEN $8 THEN opened ELSE $5 END WHERE user_id=$1 AND id=$2 RETURNING id")
             .bind(user.id).bind(id).bind(name).bind(e.amount_cents).bind(e.updated_on)
             .bind(e.terms.map(DbJson)).bind(e.asset_type).bind(history).fetch_one(&mut *tx).await?
@@ -133,9 +133,9 @@ pub async fn save(State(st): State<AppState>, user: AuthUser, Json(e): Json<Edit
 
 #[derive(Deserialize)]
 pub struct Posting {
-    version: String,
+    version: i64,
     cash_id: i64,
-    cash_version: String,
+    cash_version: i64,
     posted: NaiveDate,
     #[serde(flatten)]
     statement: Statement,
@@ -145,8 +145,8 @@ pub async fn post(State(st): State<AppState>, user: AuthUser, Path(id): Path<i64
     let day = today(&st.db).await?;
     let mut tx = st.db.begin().await?;
     lock(&mut tx,user.id).await?;
-    let a = current(&mut tx,user.id,id,Some(&p.version)).await?;
-    let cash = current(&mut tx,user.id,p.cash_id,Some(&p.cash_version)).await?;
+    let a = current(&mut tx,user.id,id,Some(p.version)).await?;
+    let cash = current(&mut tx,user.id,p.cash_id,Some(p.cash_version)).await?;
     let mut t = a.terms.ok_or_else(|| ApiError::invalid("Add loan terms first."))?;
     if p.posted < a.updated_on || p.posted > day || cash.asset_type.as_deref() != Some("Cash") {
         return Err(ApiError::invalid("Select a cash balance and a posting date between the last statement and today."));
@@ -158,14 +158,16 @@ pub async fn post(State(st): State<AppState>, user: AuthUser, Path(id): Path<i64
         .bind(user.id).bind(id).bind(p.posted).bind(s.paid).bind(s.interest).bind(s.fees).bind(s.draw)
         .fetch_one(&mut *tx).await?;
     if duplicate { return Err(ApiError::invalid("This statement has already been recorded.")); }
-    sqlx::query("INSERT INTO debt_activity(user_id,balance_id,cash_id,posted,paid,interest,fees,draw,closing,previous_date,previous_due)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
+    sqlx::query("INSERT INTO debt_activity(user_id,balance_id,cash_id,posted,paid,interest,fees,draw,closing,previous_date,previous_due,
+        previous_cash_date,debt_revision,cash_revision)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)")
         .bind(user.id).bind(id).bind(p.cash_id).bind(p.posted).bind(s.paid).bind(s.interest)
-        .bind(s.fees).bind(s.draw).bind(closing).bind(a.updated_on).bind(t.due).execute(&mut *tx).await?;
+        .bind(s.fees).bind(s.draw).bind(closing).bind(a.updated_on).bind(t.due)
+        .bind(cash.updated_on).bind(a.version+1).bind(cash.version+1).execute(&mut *tx).await?;
     t.due = t.next_due(p.posted,s.paid,closing);
-    sqlx::query("UPDATE balances SET amount_cents=$3,updated_on=$4,terms=$5 WHERE user_id=$1 AND id=$2")
+    sqlx::query("UPDATE balances SET revision=revision+1,amount_cents=$3,updated_on=$4,terms=$5 WHERE user_id=$1 AND id=$2")
         .bind(user.id).bind(id).bind(closing).bind(p.posted).bind(t).execute(&mut *tx).await?;
-    sqlx::query("UPDATE balances SET amount_cents=$3,updated_on=$4 WHERE user_id=$1 AND id=$2")
+    sqlx::query("UPDATE balances SET revision=revision+1,amount_cents=$3,updated_on=$4 WHERE user_id=$1 AND id=$2")
         .bind(user.id).bind(p.cash_id).bind(remaining).bind(day).execute(&mut *tx).await?;
     record_net(&mut tx,user.id).await?;
     tx.commit().await?;
@@ -176,17 +178,17 @@ pub async fn post(State(st): State<AppState>, user: AuthUser, Path(id): Path<i64
 pub async fn undo(State(st): State<AppState>, user: AuthUser, Path(id): Path<i64>) -> Api<StatusCode> {
     let mut tx = st.db.begin().await?;
     lock(&mut tx,user.id).await?;
-    let (debt,cash,paid,charges,draw,date,due): (i64,i64,i64,i64,i64,NaiveDate,Option<NaiveDate>) =
-        sqlx::query_as("SELECT a.balance_id,a.cash_id,a.paid,a.interest+a.fees,a.draw,a.previous_date,a.previous_due
-            FROM debt_activity a JOIN balances b ON b.id=a.balance_id AND b.user_id=a.user_id AND b.xmin=a.xmin
-            JOIN balances c ON c.id=a.cash_id AND c.user_id=a.user_id AND c.xmin=a.xmin
+    let (debt,cash,paid,charges,draw,date,due,cash_date): (i64,i64,i64,i64,i64,NaiveDate,Option<NaiveDate>,NaiveDate) =
+        sqlx::query_as("SELECT a.balance_id,a.cash_id,a.paid,a.interest+a.fees,a.draw,a.previous_date,a.previous_due,a.previous_cash_date
+            FROM debt_activity a JOIN balances b ON b.id=a.balance_id AND b.user_id=a.user_id AND b.revision=a.debt_revision
+            JOIN balances c ON c.id=a.cash_id AND c.user_id=a.user_id AND c.revision=a.cash_revision
             WHERE a.user_id=$1 AND a.id=$2")
         .bind(user.id).bind(id).fetch_optional(&mut *tx).await?.ok_or_else(stale)?;
-    sqlx::query("UPDATE balances SET amount_cents=amount_cents+$3,updated_on=$4,terms=terms || jsonb_build_object('due',$5::date)
+    sqlx::query("UPDATE balances SET revision=revision+1,amount_cents=amount_cents+$3,updated_on=$4,terms=terms || jsonb_build_object('due',$5::date)
         WHERE user_id=$1 AND id=$2").bind(user.id).bind(debt).bind(paid-charges-draw).bind(date).bind(due)
         .execute(&mut *tx).await?;
-    sqlx::query("UPDATE balances SET amount_cents=amount_cents+$3 WHERE user_id=$1 AND id=$2")
-        .bind(user.id).bind(cash).bind(paid-draw).execute(&mut *tx).await?;
+    sqlx::query("UPDATE balances SET revision=revision+1,amount_cents=amount_cents+$3,updated_on=$4 WHERE user_id=$1 AND id=$2")
+        .bind(user.id).bind(cash).bind(paid-draw).bind(cash_date).execute(&mut *tx).await?;
     sqlx::query("DELETE FROM debt_activity WHERE user_id=$1 AND id=$2")
         .bind(user.id).bind(id).execute(&mut *tx).await?;
     record_net(&mut tx,user.id).await?;
