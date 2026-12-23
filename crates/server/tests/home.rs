@@ -86,7 +86,7 @@ async fn demo_account_is_fully_populated_and_consistent(db: PgPool) {
     let (_, gains) = call(&app, Method::GET, "/api/gains", &cookie, None).await;
     assert_eq!(gains["sales"].as_array().unwrap().len(), 1);
     let (_, balances) = call(&app, Method::GET, "/api/balances", &cookie, None).await;
-    assert_eq!(balances.as_array().unwrap().len(), 4);
+    assert_eq!(balances.as_array().unwrap().len(), 8);
     let (_, goals) = call(&app, Method::GET, "/api/goals", &cookie, None).await;
     assert!(goals[0]["saved_cents"].as_i64().unwrap() > 0 && goals[0]["saved_cents"].as_i64() < goals[0]["target_cents"].as_i64(), "the sample goal is under way, not finished: {goals}");
     let bills: Vec<&str> = spend["recurring"]["items"].as_array().unwrap().iter().map(|b| b["name"].as_str().unwrap()).collect();

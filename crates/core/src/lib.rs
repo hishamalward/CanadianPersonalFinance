@@ -3,6 +3,7 @@
 pub mod acb;
 pub mod calendar;
 pub mod dedup;
+pub mod debt;
 pub mod income_tax;
 pub mod ledger;
 pub mod lookthrough;

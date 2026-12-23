@@ -47,20 +47,21 @@ pub async fn put_balance(State(st): State<AppState>, user: AuthUser, Json(b): Js
     }
     let mut tx = st.db.begin().await?;
     sqlx::query("SELECT id FROM users WHERE id=$1 FOR UPDATE").bind(user.id).fetch_one(&mut *tx).await?;
-    sqlx::query("INSERT INTO balances (user_id, name, kind, amount_cents, updated_on) VALUES ($1, $2, $3, $4, (now() AT TIME ZONE 'America/Toronto')::date) ON CONFLICT (user_id, name) DO UPDATE SET kind = $3, amount_cents = $4, updated_on = (now() AT TIME ZONE 'America/Toronto')::date")
+    let saved = sqlx::query("INSERT INTO balances (user_id, name, kind, amount_cents, updated_on) VALUES ($1, $2, $3, $4, (now() AT TIME ZONE 'America/Toronto')::date) ON CONFLICT (user_id, name) DO UPDATE SET kind = $3, amount_cents = $4, updated_on = (now() AT TIME ZONE 'America/Toronto')::date WHERE balances.terms IS NULL AND balances.asset_type IS NULL")
         .bind(user.id)
         .bind(name)
         .bind(&b.kind)
         .bind(Money::from_dollars(b.amount).cents())
         .execute(&mut *tx)
         .await?;
+    if saved.rows_affected() == 0 { return Err(ApiError::invalid("Edit this balance in Debts.")); }
     record_net(&mut tx, user.id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// Notes today's net of all balances, so the net-worth chart shows the change from today on.
-async fn record_net(tx: &mut sqlx::PgConnection, user_id: i64) -> sqlx::Result<()> {
+pub(crate) async fn record_net(tx: &mut sqlx::PgConnection, user_id: i64) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO balance_history (user_id, date, net_cents) \
          SELECT $1, (now() AT TIME ZONE 'America/Toronto')::date, COALESCE(sum(CASE kind WHEN 'ASSET' THEN amount_cents ELSE -amount_cents END), 0)::bigint FROM balances WHERE user_id = $1 \
@@ -75,7 +76,7 @@ async fn record_net(tx: &mut sqlx::PgConnection, user_id: i64) -> sqlx::Result<(
 pub async fn delete_balance(State(st): State<AppState>, user: AuthUser, Path(id): Path<i64>) -> Api<StatusCode> {
     let mut tx = st.db.begin().await?;
     sqlx::query("SELECT id FROM users WHERE id=$1 FOR UPDATE").bind(user.id).fetch_one(&mut *tx).await?;
-    let n = sqlx::query("DELETE FROM balances WHERE id = $1 AND user_id = $2").bind(id).bind(user.id).execute(&mut *tx).await?.rows_affected();
+    let n = sqlx::query("DELETE FROM balances WHERE id = $1 AND user_id = $2 AND NOT EXISTS (SELECT 1 FROM debt_activity WHERE user_id=$2 AND (balance_id=$1 OR cash_id=$1))").bind(id).bind(user.id).execute(&mut *tx).await?.rows_affected();
     if n == 0 {
         return Err(ApiError::not_found());
     }
@@ -178,7 +179,7 @@ pub async fn export(State(st): State<AppState>, user: AuthUser) -> Api<impl Into
         ("category_groups","category_groups","id"), ("categories","categories","id"), ("category_rules","category_rules","id"),
         ("spend_payroll","spend_payroll","user_id"), ("spend_extra_income","spend_extra_income","date,id"),
         ("spending","spend_txns","date,id"),
-        ("balances","balances","id"), ("balance_history","balance_history","date"), ("goals","goals","id")
+        ("debt_activity","debt_activity","id"), ("balances","balances","id"), ("balance_history","balance_history","date"), ("goals","goals","id")
     ] {
         let sql = format!("SELECT COALESCE(jsonb_agg(to_jsonb(t)-'user_id' ORDER BY {order}), '[]')::text FROM {table} t WHERE user_id=$1");
         let rows: String = sqlx::query_scalar(&sql).bind(user.id).fetch_one(&mut *tx).await?;
