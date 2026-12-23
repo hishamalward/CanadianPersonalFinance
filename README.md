@@ -37,6 +37,8 @@ Add cash and property in **Net worth**. Investments are included automatically. 
 
 The demo includes a $300,000 mortgage, an $8,300 line of credit and a $12,000 car loan. In **Overview**, select a month to see the balance, principal, interest, fees and new borrowing. **Accounts** shows individual terms. **Activity** lists recorded statements, while **Schedule** estimates upcoming payments.
 
+![Loan balances, principal, costs and new borrowing for the selected month](doc/shots/Debts1360.png)
+
 | Accounts | Payment schedule | Net worth |
 | --- | --- | --- |
 | ![Car loan history with a dollar scale](doc/shots/DebtAccounts390.png) | ![Next payment split into principal and interest](doc/shots/DebtSchedule390.png) | ![Assets, mortgage equity and liabilities](doc/shots/NetWorth390.png) |
