@@ -1,6 +1,7 @@
 import Brand from './Brand'
 import { useEffect, useState } from 'react'
 import { Me } from './api'
+import Debts from './Debts'
 import Home from './Home'
 import Invest from './Invest'
 import Room from './Room'
@@ -18,8 +19,8 @@ const ERRORS: Record<string, string> = {
   server: 'Something went wrong on our side. Please try again.',
 }
 
-const TABS = ['Home', 'Invest', 'Room', 'Spend', 'Account'] as const
-const labels = { Home: 'Home', Invest: 'Investments', Room: 'Contributions', Spend: 'Expenses', Account: 'Settings' }
+const TABS = ['Home', 'Invest', 'Room', 'Spend', 'Debts', 'Account'] as const
+const labels = { Home: 'Home', Invest: 'Investments', Room: 'Contributions', Spend: 'Expenses', Debts: 'Debts', Account: 'Settings' }
 export default function App() {
   // undefined = still checking, null = signed out
   const [me, setMe] = useState<Me | null | undefined>(undefined)
@@ -57,13 +58,14 @@ export default function App() {
           {tab === 'Home' && <Home me={me} go={(target,payday)=>{
             const url=new URL(location.href)
             url.search='?tab='+target
-            if(payday) url.searchParams.set('payday',payday)
+            if(payday) url.searchParams.set(target==='Debts'?'debt':'payday',payday)
             history.pushState(null,'',url)
             window.dispatchEvent(new Event('popstate'))
           }} />}
           {tab === 'Invest' && <Invest readOnly={me.is_demo} />}
           {tab === 'Room' && <Room readOnly={me.is_demo} />}
           {tab === 'Spend' && <Spend readOnly={me.is_demo} />}
+          {tab === 'Debts' && <Debts readOnly={me.is_demo} />}
           {tab === 'Account' && <Settings me={me} signOut={() => post('/auth/logout')} />}
         </div>
       </div></main>

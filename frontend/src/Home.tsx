@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Holdings, Me, Questrade, api, today, percent, exact, money, monthName, signed } from './api'
+import { Book, position } from './debt'
 import Heading, {dateLabel} from './Heading'
 import { type RoomData } from './Room'
 import { useInsights } from './Insights'
 import { KIND_COLOR, Spark, k } from './viz'
 
 type Spend = { groups: {name:string;kind:string;spent_cents:number;target_cents:number}[]; months_12: {month:string;actual_expenses_cents:number;expense_target_cents:number}[]; planned_expenses_cents: number; unlabelled: number; month: string; spending_cents: number; income_cents: number; saved_cents: number; savings_rate: number | null; trend: { month: string; spending_cents: number; income_cents: number }[] }
-type Go = (tab: 'Invest' | 'Room' | 'Spend', payday?:string) => void
+type Go = (tab: 'Invest' | 'Room' | 'Spend' | 'Debts', payday?:string) => void
 
 export default function Home({ me, go }: { me: Me; go: Go }) {
   const [privateView, setPrivateView] = useState(false)
   const [h, setH] = useState<Holdings | null>(null)
+  const [book,setBook] = useState<Book|null>(null)
   const [spend, setSpend] = useState<Spend | null>(null)
   const [room, setRoom] = useState<RoomData | null>(null)
   const [sync, setSync] = useState<Questrade | null>(null)
@@ -19,6 +21,7 @@ export default function Home({ me, go }: { me: Me; go: Go }) {
 
   useEffect(() => {
     api<Holdings>('/api/holdings').then(setH).catch((e) => setNote(e.message))
+    api<Book>('/api/debts').then(setBook).catch(()=>setNote('Net worth could not be loaded.'))
     api<Spend>('/api/spend').then(setSpend).catch(() => setNote('Spending could not be loaded.'))
     if (!me.is_demo) api<Questrade>('/api/questrade').then(setSync).catch(() => setNote('Sync status could not be loaded.'))
     api<RoomData>('/api/room?tracking=true').then(setRoom).catch(() => setNote('Contribution room could not be loaded.'))
@@ -33,6 +36,15 @@ export default function Home({ me, go }: { me: Me; go: Go }) {
   const net=insights ? insights.deposited_cents-insights.opening_cents : 0
   const flow = room?.configured ? room.progress.filter(r => r.date <= room.as_of) : []
   const review: [string, string][] = []
+  const totals=book && h && position(book,invested)
+  if (totals && book) {
+    const upcoming=totals.loans.flatMap(a=>a.amount_cents ? [
+      {date:a.terms.due,text:a.name+' · '+(a.terms.payment?money(a.terms.payment)+' due':'payment due')},
+      {date:a.terms.term,text:a.name+' · term ends'}
+    ] : []).filter(e=>e.date && Date.parse(e.date)-Date.parse(book.today)<=31*86400000)
+    upcoming.sort((a,b)=>a.date!.localeCompare(b.date!)).forEach(e=>review.push([e.text+' · '+e.date,'?tab=Debts&debt=Schedule']))
+    if(totals.incomplete) review.push(['Add a property value to complete net worth','?tab=Debts&debt=Net+worth'])
+  }
   if (room?.transfer_review) review.push([room.transfer_review + ' transfer or journal entries need classification', '?tab=Invest&invest=Transactions&review=1'])
   if (spend?.unlabelled) review.push([`${spend.unlabelled} uncategorized · ${spend.month}`, '?tab=Spend&spend=Transactions'])
   if (spend && spend.planned_expenses_cents > 0 && spend.spending_cents > spend.planned_expenses_cents) {
@@ -78,7 +90,7 @@ export default function Home({ me, go }: { me: Me; go: Go }) {
         <button className="outline" onClick={()=>setPrivateView(!privateView)}>{privateView?'Show amounts':'Hide amounts'}</button>
       </Heading>
       <div className="homeDash">
-      <div className="homeTiles">
+      <div className="homeTiles withDebt">
         <article>
           <div className="between"><h3>Contributions</h3><button aria-label="Open contributions" onClick={()=>go('Room')}>↗</button></div>
           <strong className="homeAmount">{show(active?.total)}</strong>
@@ -100,6 +112,16 @@ export default function Home({ me, go }: { me: Me; go: Go }) {
           {!privateView && insights && <><b className={insights.gain_cents>=0?'up':'down'}>{signed(insights.gain_cents)} · {percent(insights.returns.all)}</b> {period==='1 year'?'over 1 year':period}
           {history.length>1 && <div className="homeLine"><Spark values={history.map(p=>p.value)} base={history.map(p=>p.deposited)} color="#147155" label="Value and net deposits over the last year" /><div className="between">{[history[0],history[Math.floor(history.length/2)],history[history.length-1]].map((p,i)=><span key={i}>{monthName(p.date.slice(0,7))}</span>)}</div></div>}
           <div className="homeFoot"><b>{signed(net)}</b> net deposits · {period}</div></>}
+        </article>
+        <article>
+          <div className="between"><h3>Net worth</h3><button aria-label="Open net worth" onClick={()=>go('Debts','Net worth')}>↗</button></div>
+          <strong className="homeAmount">{!privateView && totals?.incomplete?'Incomplete':show(totals?.net)}</strong>
+          {!privateView && totals && <>Assets less debts
+            <div className="comparisonBars">{([['Assets',totals.owned,'#16684f'],['Debts',totals.owed,'#ad4a21']] as const).map(([label,n,color])=>
+              <div key={label}><div className="compareLegend"><span>{label}</span><b>{money(n)}</b></div>
+                <div className="rail"><i style={{width:100*Math.max(0,n)/Math.max(1,totals.owned,totals.owed)+'%',background:color}}/></div></div>)}</div>
+            <div className="homeFoot">{totals.incomplete?'Property value missing':<>Cash included · <b>{money(totals.cash.reduce((s,a)=>s+a.amount_cents,0))}</b></>}</div>
+          </>}
         </article>
       </div>
       {!privateView && <>
