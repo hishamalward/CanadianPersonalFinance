@@ -123,3 +123,4 @@ jobs:
           docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -c "UPDATE _sqlx_migrations SET checksum=decode('$original','hex') WHERE version=22" | grep -q 'UPDATE 1'
           docker restart stash
           check
+          docker exec "$PG_CONTAINER" psql -U postgres -Atc 'SELECT count(*) FROM debt_activity' | grep -qx 18
