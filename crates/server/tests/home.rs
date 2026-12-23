@@ -96,6 +96,10 @@ async fn demo_account_is_fully_populated_and_consistent(db: PgPool) {
 
     let (_, book) = call(&app, Method::GET, "/api/debts", &cookie, None).await;
     assert_eq!(book["activity"].as_array().unwrap().len(), 18);
+    let loans: Vec<_> = book["accounts"].as_array().unwrap().iter().filter(|a| a["terms"].is_object()).collect();
+    assert_eq!(loans.len(), 3);
+    assert_eq!(loans.iter().map(|a| a["amount_cents"].as_i64().unwrap()).sum::<i64>(), 32_030_000);
+    assert!(book["activity"].as_array().unwrap().iter().any(|e| e["draw"] == 75000));
     assert_eq!(call(&app, Method::PUT, "/api/debts", &cookie, Some(json!({}))).await.0, StatusCode::FORBIDDEN);
 
     // Demo user can export both CSV and Excel (.xlsx) read-only.

@@ -79,7 +79,7 @@ export default function Debts({readOnly}:{readOnly:boolean}){
     </Heading>
     <div className="homeDash">
       {notice && <div role="status" className="between">{notice}<button className="flat" onClick={()=>message('')}>Dismiss</button></div>}
-      {page!=='Net worth' && debts.length>loans.length && <div className="small">Loan charts exclude other liabilities. All balances count toward <button className="flat" onClick={()=>go('Net worth')}>Net worth →</button></div>}
+      {page!=='Net worth' && debts.length>loans.length && <div className="small">{exact(owed-loans.reduce((s,x)=>s+x.amount_cents,0))} in other liabilities also counts toward <button className="flat" onClick={()=>go('Net worth')}>Net worth →</button></div>}
       {!a && page!=='Net worth'?<article><h3>Start with a loan, line of credit or mortgage</h3>
         <p>Add the balance from your latest statement. Add a cash account in Net worth to record payments.</p>
         <button onClick={()=>go('Net worth')}>Manage assets and liabilities →</button></article>:<>

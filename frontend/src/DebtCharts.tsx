@@ -70,8 +70,8 @@ export function Overview({book,loans,inspect}:{book:Book;loans:Loan[];inspect:(m
       </article>
       <article>{header('Where did payments go?',m.paid,label+' · payments recorded',show)}
         <Monthly {...{data,index,select}} bars/>
-        <div className="homeFoot chartMiniKey"><span><i className="badgeDot" style={{background:green}}/>Principal <b>{money(m.paid-m.cost)}</b></span>
-          <span><i className="badgeDot" style={{background:rust}}/>Interest &amp; fees <b>{money(m.cost)}</b></span></div>
+        <div className="homeFoot chartMiniKey"><span><i className="badgeDot" style={{background:green}}/>Principal <b>{exact(m.paid-m.cost)}</b></span>
+          <span><i className="badgeDot" style={{background:rust}}/>Interest &amp; fees <b>{exact(m.cost)}</b></span></div>
       </article>
       <article>{header('What changed the balance?',Math.abs(m.net),label+' · '+(m.net<0?'net borrowing':'net paydown'),show)}
         <div className="whyChange">

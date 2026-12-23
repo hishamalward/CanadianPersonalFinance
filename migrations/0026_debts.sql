@@ -45,7 +45,9 @@ FROM users u CROSS JOIN sample s CROSS JOIN dates WHERE u.is_demo;
 
 WITH entries AS (
     SELECT b.*, n, (b.terms->>'payment')::bigint AS payment,
-        CASE b.name WHEN 'Car loan' THEN 6200 WHEN 'Renovation line' THEN 5250 ELSE 119000 END AS cost,
+        (CASE b.name WHEN 'Car loan' THEN ARRAY[6199,6397,6594,6790,6985,7179]
+            WHEN 'Renovation line' THEN ARRAY[5342,5495,5181,5335,5488,5641]
+            ELSE ARRAY[117859,118125,118390,118654,118917,119179] END)[n+1] AS cost,
         CASE WHEN b.name='Renovation line' AND n=2 THEN 75000 ELSE 0 END AS borrowed
     FROM balances b JOIN users u ON u.id=b.user_id CROSS JOIN generate_series(0,5) n
     WHERE u.is_demo AND b.terms IS NOT NULL
