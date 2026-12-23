@@ -226,6 +226,7 @@ async function check() {
     await preview.setViewportSize({width:1260,height:920})
     await preview.getByRole('button',{name:'Home',exact:true}).click()
     await preview.locator('.homeTiles .spark').first().waitFor()
+    await preview.locator('.comparisonBars').waitFor()
     await preview.screenshot({path:output+'/dashboard.png'})
     await preview.getByRole('button',{name:'Hide amounts'}).click()
     assert.equal(await preview.locator('.homeTiles .homeAmount').allTextContents().then(a=>a.join('')), '••••'.repeat(4))
@@ -264,6 +265,13 @@ async function check() {
       await preview.locator('h1').waitFor()
       for(const width of [1360,390]){
         await preview.setViewportSize({width,height:940})
+        if(key==='DebtSchedule'){
+          const phone=preview.locator('.phoneSchedule summary').first()
+          if(width===390){
+            await phone.click()
+            await preview.locator('.phoneSchedule details[open]').getByText('Remaining',{exact:true}).waitFor()
+          }else assert(await preview.locator('.desktopSchedule').isVisible())
+        }
         await preview.screenshot({path:output+'/'+key+width+'.png'})
         const outside=await preview.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1?null:
           [...document.querySelectorAll('main *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1).slice(0,6).map(el=>el.tagName+'.'+el.className))

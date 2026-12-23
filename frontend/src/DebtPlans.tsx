@@ -87,7 +87,14 @@ export function Schedule({loans,today,record}:{loans:Loan[];today:string;record?
       {f.error && <p>{a.name} · {a.terms.due??'Date unknown'} · {money(a.terms.payment)} · {f.error}</p>}
     </div>)}
     {schedules && (rows.length?<><Line label={rows.length+' estimated payments'}>{exact(sum(rows,r=>r.paid))}</Line>
-      <div className="wrapTable"><table className="records"><thead><tr>
+      <div className="phoneSchedule">{rows.map(r=><details key={r.a.id+'-'+r.date}>
+        <summary>{r.date}{r.date<today?' · past due':''} · {r.a.name} · {exact(r.paid)}</summary>
+        <Line label="Principal">{exact(r.paid-r.interest)}</Line>
+        <Line label="Interest">{exact(r.interest)}</Line>
+        <Line label="Remaining">{exact(r.closing)}</Line>
+        {record && r.first && <button onClick={()=>record(r.a)}>Record</button>}
+      </details>)}</div>
+      <div className="wrapTable desktopSchedule"><table className="records"><thead><tr>
         <th>Due</th><th>Account</th><th>Payment</th><th>Principal</th><th>Interest</th><th>Remaining</th>{record && <th>Action</th>}
       </tr></thead><tbody>{rows.map(r=><tr key={r.a.id+'-'+r.date}>
         <td>{r.date}{r.date<today?' · past due':''}</td><td>{r.a.name}</td><td>{exact(r.paid)}</td>

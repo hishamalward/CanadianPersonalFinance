@@ -34,7 +34,7 @@
 .six .app .debtWorkspace .sheet .cap,.six .app .debtWorkspace .subcap{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--edge);background:var(--soft);padding:10px 17px}
 .six .app .debtWorkspace .cap h3,.six .app .debtWorkspace .sheet .cap h3{margin:0}
 .six .app .debtWorkspace .splitPane{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(0,1fr);border:1px solid var(--edge);background:var(--edge);gap:1px}
-.six .app .debtWorkspace .splitPane article.sheet{border:0}
+.six .app .debtWorkspace .splitPane article{border:0}
 .six .app .debtWorkspace .inner{padding:16px 18px}
 .six .app .debtWorkspace .homeDash button.account{display:grid;grid-template-columns:10px minmax(0,1.6fr) minmax(0,1fr) minmax(0,.95fr) 12px;gap:12px;align-items:center;text-align:left;width:100%;border-radius:0;border:0;border-bottom:1px solid var(--line);padding:18px;background:transparent;color:var(--ink);font-weight:400}
 .six .app .debtWorkspace .homeDash button.account[aria-pressed=true]{background:#eef4ec;box-shadow:inset 3px 0 var(--accent)}
@@ -85,7 +85,7 @@
 .six .app .debtWorkspace .keyval>div{min-width:0}
 .progressMeta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#52584b;font-size:13px;margin:7px 0}
 .six .app .homeDash button.action{background:var(--accent);color:white;border:1px solid var(--accent)}.six .app .homeDash .action:hover{background:#0d533d}.six .app .homeDash button.flat:hover{text-decoration-thickness:2px}
-.six .app .homeDash .wrapTable td,.six .app .homeDash .wrapTable th{background-color:transparent;text-align:right;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;padding:12px 14px;font-size:14px}
+.six .app .homeDash .wrapTable td,.six .app .homeDash .wrapTable th{background-color:transparent;text-align:right;vertical-align:middle;white-space:nowrap;overflow-wrap:normal;padding:12px 14px;font-size:14px}
 .six .app .homeDash .wrapTable th{color:var(--muted);font-size:13px;border-bottom:1px solid var(--edge);font-weight:600}
 .six .app .homeDash .wrapTable :is(td,th):first-child{text-align:left}
 .six .app .homeDash .wrapTable :is(td,th):nth-child(2){text-align:left}
@@ -100,7 +100,7 @@
 }
 @media(max-width:850px){
  .six .app .debtWorkspace .splitPane{grid-template-columns:minmax(0,1fr)}
- .six .app .debtWorkspace .debtnav.sub{order:3;display:flex;flex-wrap:wrap;gap:2px;width:100%;justify-content:flex-start}
+ .six .app .debtWorkspace .debtnav.sub{order:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;width:100%}
 }
 @media(max-width:540px){
  .six .app .debtWorkspace .formgrid{grid-template-columns:minmax(0,1fr)}
@@ -148,3 +148,11 @@
 @media(max-width:900px){.debtMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.debtMetrics article:last-child{grid-column:1/-1}.debtMetrics article:last-child .homeFoot{min-height:0}.debtMetrics article:last-child .chartSub{min-height:0}.whyChange{display:grid;grid-template-columns:1fr 1fr;column-gap:30px}.timeControls .small{flex-basis:100%;order:3}.chartFrame{font-size:12px}.chartFrame .monthLabel{font-size:12px}}
 @media(max-width:680px){.debtMetrics{grid-template-columns:minmax(0,1fr)}.debtMetrics .chartSub,.debtMetrics .homeFoot{min-height:0}.whyChange{display:block}.chartFrame{height:126px}.debtMetrics .homeAmount{font-size:28px}.timeControls{padding:10px 12px;gap:6px}.timeControls select{font-size:14px}.timeControls label{font-size:13px}.chartFrame.isPayoff{height:135px}}
 @media(max-width:360px){.chartFrame,.chartFrame .monthLabel{font-size:11px}.chartFrame{--pad:12px}.six .app .debtMetrics h3{font-size:16px}}
+
+.debtWorkspace .phoneSchedule{display:none}
+.six .app .debtWorkspace .records th{white-space:nowrap}
+.six .app .debtWorkspace .desktopSchedule td:nth-child(2){min-width:8rem;overflow-wrap:break-word}
+@media(max-width:850px){
+ .six .app .debtWorkspace .desktopSchedule{display:none}
+ .debtWorkspace .phoneSchedule{display:block}
+}

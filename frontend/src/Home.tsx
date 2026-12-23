@@ -143,7 +143,7 @@ export default function Home({ me, go }: { me: Me; go: Go }) {
           })}</div>{rooms.length?'Rings show room used. Both FHSA limits apply to the same deposits.':'Set up contribution room to see your limits.'}
         </article>
         <article><div className="between"><h3>Review</h3><span className="alertCount">{review.length} active</span></div>
-          <div className="homeActions">{review.map(([message,href])=><button key={message} onClick={()=>location.assign(href)}><i className="dot" style={k('var(--accent)')}/><span><b>{message}</b><span>{href.includes('Room')?'Check contribution room':href.includes('Spend')?'Review spending':'Open investment records'}</span></span><span>→</span></button>)}</div>
+          <div className="homeActions">{review.map(([message,href])=><button key={message} onClick={()=>location.assign(href)}><i className="dot" style={k('var(--accent)')}/><span><b>{message}</b><span>{href.includes('Debts')?(href.includes('Schedule')?'Review debt schedule':'Review net worth'):href.includes('Room')?'Check contribution room':href.includes('Spend')?'Review spending':'Open investment records'}</span></span><span>→</span></button>)}</div>
           {!review.length && <p>Nothing needs review.</p>}
           <details><summary>Alert rules · 5</summary><ul><li>Room at 10% or less, or a scheduled deposit would exceed a limit.</li><li>Spending above the monthly target or a category allocation.</li><li>Unresolved investment transfers and journal entries.</li><li>Uncategorized payments.</li><li>Delayed or interrupted sync.</li></ul></details>
         </article>

@@ -95,7 +95,7 @@ async fn demo_account_is_fully_populated_and_consistent(db: PgPool) {
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     let (_, book) = call(&app, Method::GET, "/api/debts", &cookie, None).await;
-    assert_eq!(book["activity"].as_array().unwrap().len(), 15);
+    assert_eq!(book["activity"].as_array().unwrap().len(), 18);
     assert_eq!(call(&app, Method::PUT, "/api/debts", &cookie, Some(json!({}))).await.0, StatusCode::FORBIDDEN);
 
     // Demo user can export both CSV and Excel (.xlsx) read-only.

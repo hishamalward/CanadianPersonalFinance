@@ -37,9 +37,9 @@ WITH sample(name,category,balance,initial,rate,payment,basis) AS (VALUES
     ('Car loan','Loan',1200000,2400000,6.00,46000,0)
 ), dates AS (SELECT date_trunc('month', (now() AT TIME ZONE 'America/Toronto'))::date AS first_day)
 INSERT INTO balances (user_id,name,kind,amount_cents,updated_on,opened,terms)
-SELECT u.id,s.name,'DEBT',balance,first_day-1,(first_day-interval '6 months')::date,
+SELECT u.id,s.name,'DEBT',balance,first_day,(first_day-interval '6 months')::date,
     jsonb_build_object('category',category,'initial',initial,'rate',rate,'payment',payment,
-        'basis',basis,'variable',basis=365,'frequency',12,'due',first_day + 27,
+        'basis',basis,'variable',basis=365,'frequency',12,'due',(first_day+interval '1 month')::date,
         'term',CASE WHEN basis=2 THEN (first_day+interval '2 years')::date END)
 FROM users u CROSS JOIN sample s CROSS JOIN dates WHERE u.is_demo;
 
@@ -47,7 +47,7 @@ WITH entries AS (
     SELECT b.*, n, (b.terms->>'payment')::bigint AS payment,
         CASE b.name WHEN 'Car loan' THEN 6200 WHEN 'Renovation line' THEN 5250 ELSE 119000 END AS cost,
         CASE WHEN b.name='Renovation line' AND n=2 THEN 75000 ELSE 0 END AS borrowed
-    FROM balances b JOIN users u ON u.id=b.user_id CROSS JOIN generate_series(0,4) n
+    FROM balances b JOIN users u ON u.id=b.user_id CROSS JOIN generate_series(0,5) n
     WHERE u.is_demo AND b.terms IS NOT NULL
 )
 INSERT INTO debt_activity (user_id,balance_id,posted,paid,interest,fees,draw,closing,previous_date)
