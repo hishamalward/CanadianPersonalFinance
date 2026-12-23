@@ -1,7 +1,7 @@
 -- Keep the existing balance id and amount as the single source for goals and net worth.
 ALTER TABLE balances
-    ADD COLUMN asset_type TEXT CHECK (kind = 'ASSET' AND asset_type IN ('Cash','Property','Other')),
-    ADD COLUMN terms JSONB CHECK (kind = 'DEBT' AND jsonb_typeof(terms) = 'object'),
+    ADD COLUMN asset_type TEXT CHECK (asset_type IS NULL OR kind = 'ASSET' AND asset_type IN ('Cash','Property','Other')),
+    ADD COLUMN terms JSONB CHECK (terms IS NULL OR kind = 'DEBT' AND jsonb_typeof(terms) = 'object'),
     ADD COLUMN opened DATE;
 
 CREATE TABLE debt_activity (
