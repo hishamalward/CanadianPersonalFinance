@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod debt;
 pub mod home;
 pub mod insight;
 pub mod ledger;
@@ -147,6 +148,10 @@ pub fn app(state: AppState) -> Router {
         .route("/api/spend/rules", post(spend::create_rule))
         .route("/api/spend/rules/{id}", delete(spend::delete_rule))
         .route("/api/spend/reclassify", post(spend::reclassify))
+        .route("/api/debts", get(debt::book).put(debt::save))
+        .route("/api/debts/{id}/forecast", get(debt::forecast))
+        .route("/api/debts/{id}/activity", post(debt::post))
+        .route("/api/debts/activity/{id}", delete(debt::undo))
         .route("/api/balances", get(home::balances).put(home::put_balance))
         .route("/api/balances/{id}", delete(home::delete_balance))
         .route("/api/goals", get(home::goals).put(home::put_goal))

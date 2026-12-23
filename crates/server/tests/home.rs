@@ -86,13 +86,21 @@ async fn demo_account_is_fully_populated_and_consistent(db: PgPool) {
     let (_, gains) = call(&app, Method::GET, "/api/gains", &cookie, None).await;
     assert_eq!(gains["sales"].as_array().unwrap().len(), 1);
     let (_, balances) = call(&app, Method::GET, "/api/balances", &cookie, None).await;
-    assert_eq!(balances.as_array().unwrap().len(), 4);
+    assert_eq!(balances.as_array().unwrap().len(), 8);
     let (_, goals) = call(&app, Method::GET, "/api/goals", &cookie, None).await;
     assert!(goals[0]["saved_cents"].as_i64().unwrap() > 0 && goals[0]["saved_cents"].as_i64() < goals[0]["target_cents"].as_i64(), "the sample goal is under way, not finished: {goals}");
     let bills: Vec<&str> = spend["recurring"]["items"].as_array().unwrap().iter().map(|b| b["name"].as_str().unwrap()).collect();
     assert!(bills.contains(&"RENT PAYMENT") && bills.contains(&"NETFLIX.COM") && !bills.contains(&"METRO #212") && !bills.contains(&"TRANSFER TO INVESTMENTS"), "{bills:?}");
     let (status, _) = call(&app, Method::PUT, "/api/balances", &cookie, Some(json!({"name": "x", "kind": "ASSET", "amount": "1"}))).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (_, book) = call(&app, Method::GET, "/api/debts", &cookie, None).await;
+    assert_eq!(book["activity"].as_array().unwrap().len(), 18);
+    let loans: Vec<_> = book["accounts"].as_array().unwrap().iter().filter(|a| a["terms"].is_object()).collect();
+    assert_eq!(loans.len(), 3);
+    assert_eq!(loans.iter().map(|a| a["amount_cents"].as_i64().unwrap()).sum::<i64>(), 32_030_000);
+    assert!(book["activity"].as_array().unwrap().iter().any(|e| e["draw"] == 75000));
+    assert_eq!(call(&app, Method::PUT, "/api/debts", &cookie, Some(json!({}))).await.0, StatusCode::FORBIDDEN);
 
     // Demo user can export both CSV and Excel (.xlsx) read-only.
     let res = tower::ServiceExt::oneshot(app.clone(), common::req(Method::GET, "/api/export.csv", Some(&cookie), None)).await.unwrap();

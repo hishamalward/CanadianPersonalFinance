@@ -53,7 +53,7 @@ jobs:
           db() { docker exec -i "$PG_CONTAINER" "$@"; }
           db createdb -U postgres restore_check
           db pg_dump -U postgres -Fc postgres | db pg_restore -U postgres -d restore_check --exit-on-error
-          check="SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM transactions),(SELECT count(*) FROM room_plan_revisions),(SELECT count(*) FROM saving_schedules),(SELECT count(*) FROM budget_months),(SELECT count(*) FROM spend_txns)"
+          check="SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM transactions),(SELECT count(*) FROM room_plan_revisions),(SELECT count(*) FROM saving_schedules),(SELECT count(*) FROM budget_months),(SELECT count(*) FROM spend_txns),(SELECT count(*) FROM balances),(SELECT count(*) FROM debt_activity)"
           original=$(db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc "$check")
           restored=$(db psql -U postgres -d restore_check -v ON_ERROR_STOP=1 -Atc "$check")
           test "$original" = "$restored"
@@ -123,9 +123,4 @@ jobs:
           docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -c "UPDATE _sqlx_migrations SET checksum=decode('$original','hex') WHERE version=22" | grep -q 'UPDATE 1'
           docker restart stash
           check
-          # Upgrade once, then cold-start the rollback image against the new schema.
-          docker run --rm --network host -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
-            stash:test /app/stash-server --upgrade-debts
           docker exec "$PG_CONTAINER" psql -U postgres -Atc 'SELECT count(*) FROM debt_activity' | grep -qx 18
-          docker restart stash
-          check

@@ -30,16 +30,8 @@ async fn main() {
             budget.checksum = hex::decode(ORIGINAL).unwrap().into();
         }
     }
-    // Keep this release restartable after the debt upgrade, without applying it on startup.
-    let upgrade = std::env::args().nth(1).as_deref() == Some("--upgrade-debts");
-    if upgrade || (exists && sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM _sqlx_migrations WHERE version=26)")
-        .fetch_one(&db).await.expect("cannot check debt migration")) {
-        let next = sqlx::migrate!("./upgrade");
-        migrations.migrations.to_mut().extend(next.iter().cloned());
-    }
     migrations.run(&db).await.expect("migrations failed");
 
-    if upgrade { return; }
     let port = std::env::var("PORT").unwrap_or_else(|_| "5060".into());
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}")).await.expect("cannot bind port");
     println!("maple-stash listening on :{port} (google sign-in: {})", if cfg.google.is_some() { "on" } else { "off" });

@@ -116,6 +116,38 @@ async function check() {
     await page.goto('/?tab=Invest&invest=Tax')
     await page.getByRole('tab',{name:'Performance',selected:true}).waitFor()
     assert.equal(await page.getByRole('tab',{name:'Tax'}).count(),0)
+    // A payment reduces cash and principal together. Only the interest reduces net worth.
+    const debtButton=name=>page.getByRole('button',{name,exact:true})
+    await page.goto('/?tab=Debts&debt=Net+worth')
+    await debtButton('Add asset').click()
+    await page.getByLabel('Name',{exact:true}).fill('Payment account')
+    await page.getByLabel('Current balance').fill('1000')
+    await debtButton('Save asset').click()
+    await page.getByText('Payment account',{exact:false}).first().waitFor()
+    await debtButton('Add debt').click()
+    await page.getByLabel('Name',{exact:true}).fill('Car loan')
+    await page.getByLabel('Current balance').fill('12000')
+    await page.getByRole('spinbutton',{name:'Annual rate (%)',exact:true}).fill('6')
+    await page.getByLabel('Regular payment').fill('460')
+    await page.getByLabel('Next payment').fill(await page.getByLabel('Balance as of').inputValue())
+    await debtButton('Save debt').click()
+    await page.getByText('Car loan',{exact:false}).first().waitFor()
+    await debtButton('Payoff').click()
+    await page.getByText('$165.47',{exact:true}).waitFor()
+    await debtButton('Overview').click()
+    await debtButton('Record payment').click()
+    await page.getByRole('dialog').getByText('$400.00',{exact:true}).waitFor()
+    await page.screenshot({path:output+'/debt-post.png'})
+    await page.getByLabel('Statement balance').fill('11599')
+    assert(await debtButton('Confirm activity').isDisabled())
+    await page.getByLabel('Statement balance').fill('11600')
+    await debtButton('Confirm activity').click()
+    await page.getByText('Activity recorded.',{exact:false}).waitFor()
+    await page.reload()
+    await page.getByText('$11,600.00',{exact:true}).first().waitFor()
+    const book=await (await ctx.request.get('/api/debts')).json()
+    assert.equal(book.activity.length,1)
+    assert.equal(book.accounts.find(a=>a.name==='Payment account').amount_cents,54000)
     // Check the read-only demo separately from the owner session.
     execFileSync('psql',[db.href,'-v','ON_ERROR_STOP=1'], {input:
       "INSERT INTO benchmark_prices(symbol,date,close) VALUES ('QQC.TO','2024-01-01',20) ON CONFLICT DO NOTHING;"})
@@ -194,10 +226,21 @@ async function check() {
     await preview.setViewportSize({width:1260,height:920})
     await preview.getByRole('button',{name:'Home',exact:true}).click()
     await preview.locator('.homeTiles .spark').first().waitFor()
+    await preview.locator('.comparisonBars').waitFor()
     await preview.screenshot({path:output+'/dashboard.png'})
     await preview.getByRole('button',{name:'Hide amounts'}).click()
-    assert.equal(await preview.locator('.homeTiles .homeAmount').allTextContents().then(a=>a.join('')), '••••'.repeat(3))
-    for(const [tab,selector] of [['Home','.homeRooms .miniRoom'],['Invest','.portGrid'],['Room','.plot6 button'],['Spend','.flowhead']]){
+    assert.equal(await preview.locator('.homeTiles .homeAmount').allTextContents().then(a=>a.join('')), '••••'.repeat(4))
+    assert.equal(await preview.locator('.comparisonBars').count(),0)
+    await preview.getByRole('button',{name:'Open net worth'}).click()
+    await preview.getByText('Investments · linked').waitFor()
+    assert.equal(await preview.getByRole('button',{name:'Add debt'}).count(),0)
+    await preview.goto('/?tab=Debts')
+    await preview.locator('.debtMetrics').waitFor()
+    assert(await preview.locator('.chartFrame .gridY span').count()>=4)
+    await preview.locator('.chartFrame.balance .hit').first().click()
+    assert.equal(await preview.getByLabel('Inspect month').inputValue(),'0')
+    assert.equal(await preview.locator('.chartFrame.columns .hit').first().getAttribute('aria-pressed'),'true')
+    for(const [tab,selector] of [['Debts','.debtMetrics'],['Home','.homeRooms .miniRoom'],['Invest','.portGrid'],['Room','.plot6 button'],['Spend','.flowhead']]){
       await preview.goto('/?tab='+tab)
       await preview.locator(selector).first().waitFor()
       for(const width of [1360,390]){
@@ -217,11 +260,18 @@ async function check() {
     assert(bounds.width <= 1440 && Math.abs(2 * bounds.x + bounds.width - 1920) < 2)
     await preview.screenshot({path:output+'/Home1920.png'})
     const overflow=[]
-    for(const [query,key] of [['Room&room=Schedule','Saved'],['Room&room=All%20years','History'],['Invest&invest=Transactions','Activity'],['Invest&invest=Exposure','Exposure'],['Invest&invest=Accounts','Sync'],['Spend&spend=Transactions','Ledger'],['Spend&spend=Budgets%20and%20labels','Budget'],['Spend&spend=Import','Import'],['Account','Settings']]){
+    for(const [query,key] of [...['Accounts','Activity','Schedule','Payoff','Net worth'].map(p=>['Debts&debt='+encodeURIComponent(p),'Debt'+p]),['Room&room=Schedule','Saved'],['Room&room=All%20years','History'],['Invest&invest=Transactions','Activity'],['Invest&invest=Exposure','Exposure'],['Invest&invest=Accounts','Sync'],['Spend&spend=Transactions','Ledger'],['Spend&spend=Budgets%20and%20labels','Budget'],['Spend&spend=Import','Import'],['Account','Settings']]){
       await preview.goto('/?tab='+query,{waitUntil:'networkidle'})
       await preview.locator('h1').waitFor()
       for(const width of [1360,390]){
         await preview.setViewportSize({width,height:940})
+        if(key==='DebtSchedule'){
+          const phone=preview.locator('.phoneSchedule summary').first()
+          if(width===390){
+            await phone.click()
+            await preview.locator('.phoneSchedule details[open]').getByText('Remaining',{exact:true}).waitFor()
+          }else assert(await preview.locator('.desktopSchedule').isVisible())
+        }
         await preview.screenshot({path:output+'/'+key+width+'.png'})
         const outside=await preview.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1?null:
           [...document.querySelectorAll('main *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1).slice(0,6).map(el=>el.tagName+'.'+el.className))
