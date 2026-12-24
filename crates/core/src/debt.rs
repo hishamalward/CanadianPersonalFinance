@@ -15,6 +15,9 @@ pub struct Terms {
     pub payment: i64,
     pub due: Option<NaiveDate>,
     pub term: Option<NaiveDate>,
+    /// Day of month a monthly payment is due, so the 31st survives February and the 28th stays the 28th.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -48,13 +51,20 @@ impl Terms {
         Ok(())
     }
 
+    /// Keep the stored due day across edits; take it from the due date when that date changes.
+    pub fn keep_day(&mut self, old: Option<&Terms>) {
+        self.day = match old {
+            Some(o) if o.due == self.due && o.day.is_some() => o.day,
+            _ => self.due.map(|d| d.day()),
+        };
+    }
+
     fn advance(&self, date: NaiveDate, periods: u32) -> NaiveDate {
         if self.frequency == 12 {
             let next = date + Months::new(periods);
-            if date.succ_opt().unwrap().day() == 1 {
-                return next.with_day(1).unwrap() + Months::new(1) - Days::new(1);
-            }
-            next
+            let Some(day) = self.day else { return next };
+            let last = (next.with_day(1).unwrap() + Months::new(1) - Days::new(1)).day();
+            next.with_day(day.min(last)).unwrap_or(next)
         } else {
             date + Days::new(u64::from(periods) * if self.frequency == 26 { 14 } else { 7 })
         }
@@ -148,7 +158,7 @@ mod tests {
         let date = |s: &str| s.parse::<NaiveDate>().unwrap();
         let start = date("2026-01-31");
         let mut loan = Terms { category: "Loan".into(), initial: None, rate: Some(6.0), variable: false,
-            basis: 0, payment: 46000, due: Some(date("2026-02-28")), term: None, frequency: 12 };
+            basis: 0, payment: 46000, due: Some(date("2026-02-28")), term: None, frequency: 12, day: Some(31) };
         let mut s = Statement { paid: 46000, interest: 6000, fees: 0, draw: 0, closing: Some(1160000) };
         assert_eq!(s.reconcile(&loan, 1200000, 100000), Ok((1160000, 54000)));
         s.draw = 1;
@@ -168,11 +178,36 @@ mod tests {
     }
 
     #[test]
+    fn due_day_survives_short_months() {
+        let date = |s: &str| s.parse::<NaiveDate>().unwrap();
+        let mut loan = Terms { category: "Loan".into(), initial: None, rate: Some(6.0), variable: false,
+            basis: 0, payment: 46000, due: Some(date("2027-01-28")), term: None, frequency: 12, day: None };
+        loan.keep_day(None);
+        assert_eq!(loan.day, Some(28));
+        loan.due = loan.next_due(date("2027-01-28"), 46000, 1);
+        assert_eq!(loan.due, Some(date("2027-02-28")));
+        let dates: Vec<_> = loan.forecast(1200000, date("2027-02-01"), 46000, None).rows.iter().take(3).map(|r| r.date).collect();
+        assert_eq!(dates, [date("2027-02-28"), date("2027-03-28"), date("2027-04-28")]);
+        assert_eq!(loan.next_due(date("2027-02-28"), 46000, 1), Some(date("2027-03-28")));
+
+        let mut end = Terms { due: Some(date("2027-01-31")), day: None, ..loan.clone() };
+        end.keep_day(None);
+        end.due = end.next_due(date("2027-01-31"), 46000, 1);
+        assert_eq!(end.due, Some(date("2027-02-28")));
+        let mut edited = Terms { payment: 50000, ..end.clone() };
+        edited.keep_day(Some(&end));
+        assert_eq!(edited.next_due(date("2027-02-28"), 50000, 1), Some(date("2027-03-31")));
+        edited.due = Some(date("2027-03-15"));
+        edited.keep_day(Some(&end));
+        assert_eq!(edited.day, Some(15));
+    }
+
+    #[test]
     fn line_draws_and_mortgage_renewal() {
         let start: NaiveDate = "2026-01-01".parse().unwrap();
         let mut terms = Terms { category: "Line of credit".into(), initial: Some(100000),
             rate: Some(6.0), variable: true, basis: 365, payment: 40000,
-            due: Some(start + Days::new(14)), term: None, frequency: 26 };
+            due: Some(start + Days::new(14)), term: None, frequency: 26, day: None };
         let draw = Statement { paid: 0, interest: 0, fees: 0, draw: 20000, closing: None };
         assert_eq!(draw.reconcile(&terms,80000,0),Ok((100000,20000)));
         assert!(draw.reconcile(&terms,80001,0).is_err());

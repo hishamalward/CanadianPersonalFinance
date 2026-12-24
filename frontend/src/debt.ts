@@ -33,6 +33,7 @@ export type Entry = {
   draw:number
   fees:number
   closing:number
+  undoable:boolean
 }
 export type Book = {today:string,accounts:Balance[],activity:Entry[]}
 export type Forecast = {error:string|null,cost:number,rows:{date:string,paid:number,interest:number,closing:number}[]}

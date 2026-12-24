@@ -28,8 +28,12 @@ pub async fn book(State(st): State<AppState>, user: AuthUser) -> Api<Json<Value>
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY").execute(&mut *tx).await?;
     let accounts: Vec<Account> = sqlx::query_as(&format!("{ACCOUNTS} ORDER BY name"))
         .bind(user.id).fetch_all(&mut *tx).await?;
-    let entries: String = sqlx::query_scalar("SELECT COALESCE(jsonb_agg(to_jsonb(a)-'user_id' ORDER BY posted DESC,id DESC),'[]')::text
-        FROM debt_activity a WHERE user_id=$1").bind(user.id).fetch_one(&mut *tx).await?;
+    // Matches undo: an entry can be reversed only while both balances are as it left them.
+    let entries: String = sqlx::query_scalar("SELECT COALESCE(jsonb_agg((to_jsonb(a)-'user_id')
+            || jsonb_build_object('undoable',COALESCE(b.revision=a.debt_revision AND c.revision=a.cash_revision,false))
+            ORDER BY a.posted DESC,a.id DESC),'[]')::text
+        FROM debt_activity a LEFT JOIN balances b ON b.id=a.balance_id AND b.user_id=a.user_id
+        LEFT JOIN balances c ON c.id=a.cash_id AND c.user_id=a.user_id WHERE a.user_id=$1").bind(user.id).fetch_one(&mut *tx).await?;
     tx.commit().await?;
     let activity: Value = serde_json::from_str(&entries).map_err(|_| ApiError::invalid("Cannot read activity."))?;
     Ok(Json(json!({"accounts":accounts,"activity":activity,"today":today(&st.db).await?})))
@@ -103,6 +107,7 @@ pub async fn save(State(st): State<AppState>, user: AuthUser, Json(e): Json<Edit
         (None, Some("Cash" | "Property" | "Other")) => "ASSET",
         _ => return Err(ApiError::invalid("Choose a debt or asset type.")),
     };
+    let mut terms = e.terms;
     let mut tx = st.db.begin().await?;
     lock(&mut tx,user.id).await?;
     let duplicate: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM balances WHERE user_id=$1 AND lower(name)=lower($2) AND id IS DISTINCT FROM $3)")
@@ -116,15 +121,17 @@ pub async fn save(State(st): State<AppState>, user: AuthUser, Json(e): Json<Edit
         if history && (old.amount_cents != e.amount_cents || old.updated_on != e.updated_on) {
             return Err(ApiError::invalid("Record activity to update this balance."));
         }
+        if let Some(t) = terms.as_mut() { t.keep_day(old.terms.as_deref()); }
         sqlx::query_scalar("UPDATE balances SET revision=revision+1,name=$3,amount_cents=$4,updated_on=$5,terms=$6,asset_type=$7,
             opened=CASE WHEN $8 THEN opened ELSE $5 END WHERE user_id=$1 AND id=$2 RETURNING id")
             .bind(user.id).bind(id).bind(name).bind(e.amount_cents).bind(e.updated_on)
-            .bind(e.terms.map(DbJson)).bind(e.asset_type).bind(history).fetch_one(&mut *tx).await?
+            .bind(terms.map(DbJson)).bind(e.asset_type).bind(history).fetch_one(&mut *tx).await?
     } else {
+        if let Some(t) = terms.as_mut() { t.keep_day(None); }
         sqlx::query_scalar("INSERT INTO balances(user_id,name,kind,amount_cents,updated_on,opened,terms,asset_type)
             VALUES($1,$2,$3,$4,$5,$5,$6,$7) RETURNING id")
             .bind(user.id).bind(name).bind(kind).bind(e.amount_cents).bind(e.updated_on)
-            .bind(e.terms.map(DbJson)).bind(e.asset_type).fetch_one(&mut *tx).await?
+            .bind(terms.map(DbJson)).bind(e.asset_type).fetch_one(&mut *tx).await?
     };
     record_net(&mut tx,user.id).await?;
     tx.commit().await?;
@@ -153,11 +160,6 @@ pub async fn post(State(st): State<AppState>, user: AuthUser, Path(id): Path<i64
     }
     let s = p.statement;
     let (closing, remaining) = s.reconcile(&t,a.amount_cents,cash.amount_cents).map_err(ApiError::invalid)?;
-    let duplicate: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM debt_activity WHERE user_id=$1 AND balance_id=$2
-        AND posted=$3 AND paid=$4 AND interest=$5 AND fees=$6 AND draw=$7)")
-        .bind(user.id).bind(id).bind(p.posted).bind(s.paid).bind(s.interest).bind(s.fees).bind(s.draw)
-        .fetch_one(&mut *tx).await?;
-    if duplicate { return Err(ApiError::invalid("This statement has already been recorded.")); }
     sqlx::query("INSERT INTO debt_activity(user_id,balance_id,cash_id,posted,paid,interest,fees,draw,closing,previous_date,previous_due,
         previous_cash_date,debt_revision,cash_revision)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)")
@@ -194,4 +196,27 @@ pub async fn undo(State(st): State<AppState>, user: AuthUser, Path(id): Path<i64
     record_net(&mut tx,user.id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The demo's fictional loans are seeded in the migration's month: move them forward to the current month.
+pub async fn refresh_demo(db: &sqlx::PgPool, uid: i64) -> sqlx::Result<()> {
+    let mut tx = db.begin().await?;
+    sqlx::query("SELECT id FROM users WHERE id=$1 AND is_demo FOR UPDATE").bind(uid).fetch_one(&mut *tx).await?;
+    let months: Option<i32> = sqlx::query_scalar("SELECT ((date_part('year',d)-date_part('year',m))*12+date_part('month',d)-date_part('month',m))::int
+        FROM (SELECT (now() AT TIME ZONE 'America/Toronto')::date AS d, max(updated_on) AS m
+            FROM balances WHERE user_id=$1 AND terms IS NOT NULL) x").bind(uid).fetch_one(&mut *tx).await?;
+    if let Some(n) = months.filter(|n| *n > 0) {
+        sqlx::query("UPDATE balances SET updated_on=(updated_on+make_interval(months=>$2))::date,
+            opened=(opened+make_interval(months=>$2))::date,
+            terms=terms || jsonb_strip_nulls(jsonb_build_object(
+                'due',((terms->>'due')::date+make_interval(months=>$2))::date,
+                'term',((terms->>'term')::date+make_interval(months=>$2))::date))
+            WHERE user_id=$1 AND terms IS NOT NULL").bind(uid).bind(n).execute(&mut *tx).await?;
+        sqlx::query("UPDATE debt_activity SET posted=(posted+make_interval(months=>$2))::date,
+            previous_date=(previous_date+make_interval(months=>$2))::date,
+            previous_due=(previous_due+make_interval(months=>$2))::date,
+            previous_cash_date=(previous_cash_date+make_interval(months=>$2))::date
+            WHERE user_id=$1").bind(uid).bind(n).execute(&mut *tx).await?;
+    }
+    tx.commit().await
 }
