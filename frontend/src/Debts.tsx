@@ -90,7 +90,7 @@ export default function Debts({readOnly}:{readOnly:boolean}){
             {loans.map(x=><button className="account" key={x.id} aria-pressed={x===a} onClick={()=>pickAccount(x.id)}>
               <i style={{background:colors[x.terms.category]}}/><span><b>{x.name}</b><small>{x.terms.rate==null?'Rate unknown':x.terms.rate+'% '+(x.terms.variable?'variable':'fixed')}</small></span>
               <span>{x.terms.payment && x.amount_cents?money(x.terms.payment):'—'}<small>{frequency[x.terms.frequency]}</small></span>
-              <span><span className="figure">{money(x.amount_cents)}</span><small>{x.updated_on}</small></span><span>›</span>
+              <span><span className="figure">{money(x.amount_cents)}</span><small>{x.terms.fx && x.terms.fx.currency+' · '}{x.updated_on}</small></span><span>›</span>
             </button>)}
             <div className="inner"><Line label="Net worth">{amount}</Line>
               <div className="between"><span className="small">{money(owned)} assets less {money(owed)} debts</span><button className="flat" onClick={()=>go('Net worth')}>Details →</button></div>
@@ -107,6 +107,8 @@ export default function Debts({readOnly}:{readOnly:boolean}){
             <div className="inner">
               <div className="keyval"><div><small>{t.category} balance</small><div className="num">{exact(a.amount_cents)}</div></div>
                 <div><small>{t.variable?'Variable':'Fixed'} annual rate</small><div className="num">{t.rate==null?'Unknown':t.rate+'%'}</div></div></div>
+              {t.fx && <p className="small">Entered {(t.fx.balance/100).toFixed(2)} {t.fx.currency} · 1 {t.fx.currency} = {t.fx.micros/1e6} CAD on {t.fx.quoted}</p>}
+              {t.comments && <p className="comments">{t.comments}</p>}
               {t.initial!=null && <><div className="rail"><i style={{background:colors[t.category],width:progress+'%'}}/></div>
                 <div className="progressMeta"><span>{+progress.toFixed(1)}% {t.category==='Line of credit'?'used':'repaid'}</span><span>{t.category==='Line of credit'?'Limit':'Original'} {money(t.initial)}</span></div>
                 {t.category==='Line of credit' && <Line label="Available credit">{exact(t.initial-a.amount_cents)}</Line>}</>}
