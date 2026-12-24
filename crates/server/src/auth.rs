@@ -115,6 +115,7 @@ pub async fn update_me(State(st): State<AppState>, user: AuthUser, Json(body): J
 
 pub async fn demo_login(State(st): State<AppState>, jar: CookieJar) -> Result<(CookieJar, StatusCode), Fail> {
     let (id,): (i64,) = sqlx::query_as("SELECT id FROM users WHERE is_demo").fetch_one(&st.db).await.map_err(|_| ISE)?;
+    crate::debt::refresh_demo(&st.db, id).await.map_err(|_| ISE)?;
     let token = new_session(&st.db, id, DEMO_SESSION_HOURS).await.map_err(|_| ISE)?;
     Ok((jar.add(cookie(&st.cfg, SESSION_COOKIE, token, DEMO_SESSION_HOURS as i64)), StatusCode::NO_CONTENT))
 }

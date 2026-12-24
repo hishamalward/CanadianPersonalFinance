@@ -65,11 +65,11 @@ export default function Debts({readOnly}:{readOnly:boolean}){
       <Line label="Interest">{exact(r.interest)}</Line><Line label="Fees">{exact(r.fees)}</Line>
       <Line label="New borrowing">{exact(r.draw)}</Line><Line label="Closing balance">{exact(r.closing)}</Line>
       <Line label={accountName(r.cash_id)??'Cash change'}>{exact(r.draw-r.paid)}</Line>
-      {!readOnly && r===book.activity[0] && <button onClick={async()=>{
+      {!readOnly && r.undoable && <button onClick={async()=>{
         if(!confirm('Reverse this entry and its cash movement?'))return
         try{await api('/api/debts/activity/'+r.id,'DELETE');message('Activity reversed.');refresh()}
         catch(e){fail((e as Error).message)}
-      }}>Undo latest activity</button>}
+      }}>Undo this activity</button>}
     </details>):<p>No activity for this selection.</p>
   }
   return <div className="debtWorkspace">
