@@ -92,12 +92,26 @@ async fn current(db: &mut sqlx::PgConnection, uid: i64, id: i64, version: Option
     Ok(a)
 }
 
-pub async fn save(State(st): State<AppState>, user: AuthUser, Json(e): Json<Edit>) -> Api<Json<i64>> {
+pub async fn save(State(st): State<AppState>, user: AuthUser, Json(mut e): Json<Edit>) -> Api<Json<i64>> {
     let name = e.name.trim();
     let day = today(&st.db).await?;
     if name.is_empty() || name.chars().count() > 60 || !(0..=LIMIT).contains(&e.amount_cents)
         || e.updated_on > day || e.updated_on.year() < 1900 {
         return Err(ApiError::invalid("Check the name, balance and as-of date."));
+    }
+    let mut converted = None;
+    if let Some(t) = &mut e.terms {
+        if t.comments.chars().count() > 4000 || t.comments.contains('\0') {
+            return Err(ApiError::invalid("Use up to 4,000 characters for comments."));
+        }
+        if let Some(fx) = &t.fx {
+            if fx.quoted > day || fx.quoted.year() < 1900 || fx.initial.is_some_and(|n| n < fx.balance) {
+                return Err(ApiError::invalid("Check the exchange date and original amount."));
+            }
+            t.initial = fx.initial.map(|n| fx.cad(n)).transpose().map_err(ApiError::invalid)?;
+            t.payment = fx.cad(fx.payment).map_err(ApiError::invalid)?;
+            converted = Some(fx.cad(fx.balance).map_err(ApiError::invalid)?);
+        }
     }
     let kind = match (&e.terms, e.asset_type.as_deref()) {
         (Some(t), None) => {
@@ -113,11 +127,24 @@ pub async fn save(State(st): State<AppState>, user: AuthUser, Json(e): Json<Edit
     let duplicate: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM balances WHERE user_id=$1 AND lower(name)=lower($2) AND id IS DISTINCT FROM $3)")
         .bind(user.id).bind(name).bind(e.id).fetch_one(&mut *tx).await?;
     if duplicate { return Err(ApiError::invalid("That balance name is already in use.")); }
+    let history: bool = if let Some(id) = e.id {
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM debt_activity WHERE user_id=$1 AND balance_id=$2)")
+            .bind(user.id).bind(id).fetch_one(&mut *tx).await?
+    } else { false };
+    if !history && converted.is_some_and(|cad| cad != e.amount_cents) {
+        return Err(ApiError::invalid("Check the CAD conversion."));
+    }
     let id: i64 = if let Some(id) = e.id {
         let old = current(&mut tx,user.id,id,e.version).await?;
         if old.kind != kind { return Err(ApiError::invalid("Cannot switch between assets and debts.")); }
-        let history: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM debt_activity WHERE user_id=$1 AND balance_id=$2)")
-            .bind(user.id).bind(id).fetch_one(&mut *tx).await?;
+        let fx = terms.as_ref().and_then(|t| t.fx.as_ref());
+        if history {
+            let previous = old.terms.as_deref().and_then(|t| t.fx.as_ref());
+            let snapshot = |f: &stash_core::debt::ForeignDebt| (f.currency.clone(), f.micros, f.quoted, f.balance);
+            if previous.map(snapshot) != fx.map(snapshot) {
+                return Err(ApiError::invalid("Cannot change the conversion after recording activity."));
+            }
+        }
         if history && (old.amount_cents != e.amount_cents || old.updated_on != e.updated_on) {
             return Err(ApiError::invalid("Record activity to update this balance."));
         }

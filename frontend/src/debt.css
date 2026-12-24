@@ -75,7 +75,7 @@
 .six .app .debtWorkspace .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 .six .app .debtWorkspace .formgrid .full{grid-column:1/-1}
 .six .app .debtWorkspace .formgrid label,.six .app .debtWorkspace .config label{font-size:14px;font-weight:600;display:block;min-width:0}
-.six .app .debtWorkspace .formgrid :is(input,select),.six .app .debtWorkspace .config input,.six .app .debtWorkspace .config select,.six .app .debtWorkspace .filter select{display:block;width:100%;min-width:0;max-width:100%;background:white;border:1px solid #929886;border-radius:4px;padding:9px 10px;margin:4px 0 0;color:var(--ink);font-size:16px;font-weight:400;min-height:43px}
+.six .app .debtWorkspace .formgrid :is(input,select,textarea),.six .app .debtWorkspace .config input,.six .app .debtWorkspace .config select,.six .app .debtWorkspace .filter select{display:block;width:100%;min-width:0;max-width:100%;background:white;border:1px solid #929886;border-radius:4px;padding:9px 10px;margin:4px 0 0;color:var(--ink);font-size:16px;font-weight:400;min-height:43px}
 .six .app .debtWorkspace .formgrid p.full{font-size:14px;color:var(--muted);margin:0}
 .six .app .debtWorkspace .buttons{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 .six .app .debtWorkspace .homeDash .sheet .action{font-weight:600;color:white;background:var(--accent);border-color:var(--accent)}
@@ -156,3 +156,5 @@
  .six .app .debtWorkspace .desktopSchedule{display:none}
  .debtWorkspace .phoneSchedule{display:block}
 }
+.six .app .debtWorkspace .formgrid textarea{font-family:inherit;resize:vertical}
+.six .app .debtWorkspace .comments{white-space:pre-wrap;overflow-wrap:anywhere}

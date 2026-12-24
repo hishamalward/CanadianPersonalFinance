@@ -148,6 +148,7 @@ pub fn app(state: AppState) -> Router {
         .route("/api/spend/rules", post(spend::create_rule))
         .route("/api/spend/rules/{id}", delete(spend::delete_rule))
         .route("/api/spend/reclassify", post(spend::reclassify))
+        .route("/api/debts/rates/{code}", get(market::debt_rate))
         .route("/api/debts", get(debt::book).put(debt::save))
         .route("/api/debts/{id}/forecast", get(debt::forecast))
         .route("/api/debts/{id}/activity", post(debt::post))

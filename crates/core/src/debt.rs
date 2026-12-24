@@ -6,6 +6,10 @@ pub const LIMIT: i64 = 100_000_000_000;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Terms {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub comments: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fx: Option<ForeignDebt>,
     pub category: String,
     pub initial: Option<i64>,
     pub rate: Option<f64>,
@@ -18,6 +22,29 @@ pub struct Terms {
     /// Day of month a monthly payment is due, so the 31st survives February and the 28th stays the 28th.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub day: Option<u32>,
+}
+
+/// Original inputs at the saved rate. Activity and forecasts stay in CAD.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct ForeignDebt {
+    pub currency: String,
+    pub micros: i64,
+    pub quoted: NaiveDate,
+    pub balance: i64,
+    pub initial: Option<i64>,
+    pub payment: i64,
+}
+
+impl ForeignDebt {
+    pub fn cad(&self, cents: i64) -> Result<i64, &'static str> {
+        if !matches!(self.currency.as_str(), "MYR" | "CNY" | "EUR" | "AUD")
+            || !(1..=10_000_000).contains(&self.micros) || !(0..=LIMIT).contains(&cents) {
+            return Err("Check the foreign amount, currency and CAD rate.");
+        }
+        let cad = (cents * self.micros + 500_000) / 1_000_000;
+        if cents > 0 && cad == 0 { return Err("The converted amount is below one CAD cent."); }
+        Ok(cad)
+    }
 }
 
 #[derive(Serialize)]
@@ -157,7 +184,7 @@ mod tests {
     fn lender_split_and_payoff() {
         let date = |s: &str| s.parse::<NaiveDate>().unwrap();
         let start = date("2026-01-31");
-        let mut loan = Terms { category: "Loan".into(), initial: None, rate: Some(6.0), variable: false,
+        let mut loan = Terms { comments: String::new(), fx: None, category: "Loan".into(), initial: None, rate: Some(6.0), variable: false,
             basis: 0, payment: 46000, due: Some(date("2026-02-28")), term: None, frequency: 12, day: Some(31) };
         let mut s = Statement { paid: 46000, interest: 6000, fees: 0, draw: 0, closing: Some(1160000) };
         assert_eq!(s.reconcile(&loan, 1200000, 100000), Ok((1160000, 54000)));
@@ -180,7 +207,7 @@ mod tests {
     #[test]
     fn due_day_survives_short_months() {
         let date = |s: &str| s.parse::<NaiveDate>().unwrap();
-        let mut loan = Terms { category: "Loan".into(), initial: None, rate: Some(6.0), variable: false,
+        let mut loan = Terms { comments: String::new(), fx: None, category: "Loan".into(), initial: None, rate: Some(6.0), variable: false,
             basis: 0, payment: 46000, due: Some(date("2027-01-28")), term: None, frequency: 12, day: None };
         loan.keep_day(None);
         assert_eq!(loan.day, Some(28));
@@ -205,7 +232,7 @@ mod tests {
     #[test]
     fn line_draws_and_mortgage_renewal() {
         let start: NaiveDate = "2026-01-01".parse().unwrap();
-        let mut terms = Terms { category: "Line of credit".into(), initial: Some(100000),
+        let mut terms = Terms { comments: String::new(), fx: None, category: "Line of credit".into(), initial: Some(100000),
             rate: Some(6.0), variable: true, basis: 365, payment: 40000,
             due: Some(start + Days::new(14)), term: None, frequency: 26, day: None };
         let draw = Statement { paid: 0, interest: 0, fees: 0, draw: 20000, closing: None };

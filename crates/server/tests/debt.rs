@@ -121,3 +121,28 @@ async fn demo_loans_move_to_the_current_month(db: PgPool) {
         assert_eq!(b["activity"][0]["posted"], json!(first), "a second login does not move the demo again");
     }
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn foreign_debts_keep_native_inputs_and_use_rounded_cad(db: PgPool) {
+    let app = test_app(db.clone());
+    let (_, ada) = user(&db, "ada").await;
+    let day = stash_server::today(&db).await.unwrap();
+    for currency in ["MYR", "CNY", "EUR", "AUD"] {
+        let mut body = json!({"name":currency,"amount_cents":5000,"updated_on":day,"terms":{
+            "category":"Loan","rate":0,"frequency":12,"payment":101,"basis":0,"variable":false,
+            "comments":"A friend\nRepay in June","fx":{"currency":currency,"quoted":day,
+                "micros":500000,"balance":10001,"initial":12000,"payment":101}}});
+        assert_eq!(call(&app,Method::PUT,"/api/debts",&ada,Some(body.clone())).await.0,StatusCode::UNPROCESSABLE_ENTITY);
+        body["amount_cents"] = json!(5001);
+        assert_eq!(call(&app,Method::PUT,"/api/debts",&ada,Some(body)).await.0,StatusCode::OK);
+        let b = book(&app,&ada).await;
+        let a = named(&b,currency);
+        assert_eq!(a["amount_cents"],5001);
+        assert_eq!(a["terms"]["initial"],6000);
+        assert_eq!(a["terms"]["payment"],51);
+        assert_eq!(a["terms"]["fx"]["balance"],10001);
+        assert_eq!(a["terms"]["comments"],"A friend\nRepay in June");
+    }
+    let (_, export) = call(&app,Method::GET,"/api/export",&ada,None).await;
+    assert_eq!(export["balance_history"][0]["net_cents"],-20004);
+}

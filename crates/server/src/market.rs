@@ -62,6 +62,25 @@ async fn get_json(st: &AppState, url: &str, query: &[(&str, String)]) -> Result<
     res.json().await.map_err(|_| None)
 }
 
+pub async fn debt_rate(
+    axum::extract::State(st): axum::extract::State<AppState>,
+    _user: crate::auth::AuthUser,
+    axum::extract::Path(code): axum::extract::Path<String>,
+) -> crate::Api<axum::Json<Value>> {
+    if !matches!(code.as_str(), "MYR" | "CNY" | "EUR" | "AUD") {
+        return Err(crate::ApiError::invalid("Unsupported debt currency."));
+    }
+    let series = format!("FX{code}CAD");
+    let url = format!("{}/observations/{series}/json", st.cfg.valet_url);
+    let unavailable = || crate::ApiError::invalid("Bank of Canada rate unavailable. Enter a rate or retry.");
+    let v = get_json(&st, &url, &[("recent", "1".into())]).await.map_err(|_| unavailable())?;
+    let row = &v["observations"][0];
+    let quoted: NaiveDate = row["d"].as_str().and_then(|s| s.parse().ok()).ok_or_else(unavailable)?;
+    let rate: Decimal = row[series.as_str()]["v"].as_str().and_then(|s| s.parse().ok())
+        .filter(|r| *r > Decimal::ZERO && *r <= Decimal::from(10)).ok_or_else(unavailable)?;
+    Ok(axum::Json(json!({"rate":rate.to_string(),"quoted":quoted})))
+}
+
 async fn record_coverage(st: &AppState, feed: &str, since: NaiveDate) {
     let _ = sqlx::query("INSERT INTO market_history(feed,since) VALUES ($1,$2) ON CONFLICT(feed) DO UPDATE SET since=LEAST(market_history.since,EXCLUDED.since)")
         .bind(feed).bind(since).execute(&st.db).await;

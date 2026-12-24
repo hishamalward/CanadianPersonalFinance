@@ -1,6 +1,8 @@
 import { api } from './api'
 
 export type Terms = {
+  comments?:string
+  fx?:{currency:string,micros:number,quoted:string,balance:number,initial:number|null,payment:number}
   category:'Loan'|'Mortgage'|'Line of credit'
   initial:number|null
   rate:number|null
